@@ -31,7 +31,8 @@ import { PENDING_COMMAND_KINDS } from '@bf/sim/commands';
 import { TRAIN_QUEUE_CAP } from '@bf/sim/production';
 import { formatRatio } from './format';
 import {
-  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
+  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_LEFT_VAR,
+  HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
   hudStageExtentPercent, measuredRightClusterTopPx, measuredTopBarClearPx,
   cardOverflowsBound, OBJECTIVES_HEAD_BOTTOM_VAR, OBJECTIVES_HEAD_GAP_PX,
   rightClusterMaxHeightPx, TOP_BAR_CLEAR_PX,
@@ -714,6 +715,7 @@ export class Hud {
     this.rightClusterObserver = null;
     this.root.style.removeProperty(HUD_TOP_BAR_BOTTOM_VAR);
     this.root.style.removeProperty(HUD_RIGHT_CLUSTER_TOP_VAR);
+    this.root.style.removeProperty(HUD_RIGHT_CLUSTER_LEFT_VAR);
     this.el.remove();
   }
 
@@ -775,10 +777,10 @@ export class Hud {
   }
 
   private publishRightClusterExtent(): void {
-    const top = measuredRightClusterTopPx(
-      this.rightCluster.getBoundingClientRect(),
-      this.root.getBoundingClientRect(),
-    );
+    const cluster = this.rightCluster.getBoundingClientRect();
+    const root = this.root.getBoundingClientRect();
+    const top = measuredRightClusterTopPx(cluster, root);
+    this.root.style.setProperty(HUD_RIGHT_CLUSTER_LEFT_VAR, `${Math.floor(cluster.left - root.left)}px`);
     this.root.style.setProperty(HUD_RIGHT_CLUSTER_TOP_VAR, `${top}px`);
     this.root.style.setProperty('--bf-cluster-height', `${this.rightCluster.offsetHeight}px`);
   }

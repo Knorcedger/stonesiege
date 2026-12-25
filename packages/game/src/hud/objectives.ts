@@ -4,7 +4,8 @@
 
 import type { ObjectiveGoalReadout, ObjectiveGuideReadout, ObjectiveTargetTile } from '@bf/scenarios';
 import {
-  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
+  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_LEFT_VAR,
+  HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
   OBJECTIVES_HEAD_BOTTOM_VAR, OBJECTIVES_LEFT_VAR, OBJECTIVES_MESSAGE_GAP_PX,
   OBJECTIVES_MESSAGE_TOP_VAR, TOP_BAR_CLEAR_PX,
 } from './layout';
@@ -299,12 +300,23 @@ export function objectiveMarkerPointerEvents(
   return kind === 'beacon' ? 'none' : 'auto';
 }
 
-/** Pure geometry for the battlefield beacon / screen-edge arrow. */
+/** A panel on the right edge of the screen: everything right of `left`, between two heights. */
+export interface RightPanelRect { left: number; top: number; bottom: number }
+
+/** Half the marker's 44px circle plus a little air. */
+const MARKER_CLEAR_PX = 28;
+
+/**
+ * Pure geometry for the battlefield beacon / screen-edge arrow. The panels hide
+ * the world like the minimap does, so a target behind one counts as off-screen
+ * and the arrow stands beside the panel, not on or under it.
+ */
 export function objectiveMarkerPlacement(
   targetX: number,
   targetY: number,
   viewportWidth: number,
   viewportHeight: number,
+  rightPanels: readonly RightPanelRect[] = [],
 ): ObjectiveMarkerPlacement {
   const minX = 28;
   const maxX = Math.max(minX, viewportWidth - 28);
@@ -319,7 +331,9 @@ export function objectiveMarkerPlacement(
   if (targetX >= minX && targetX <= maxX && targetY >= minY && targetY <= maxY) {
     // The bottom-left minimap occludes the world. Treat a target behind it as
     // off-screen so guidance remains visible and tappable beside the map.
-    if (!(targetX < 140 && targetY > viewportHeight - 190)) {
+    const behindPanel = rightPanels.some((panel) =>
+      targetX > panel.left && targetY > panel.top && targetY < panel.bottom);
+    if (!behindPanel && !(targetX < 140 && targetY > viewportHeight - 190)) {
       return { kind: 'beacon', x: targetX, y: targetY, angle };
     }
   }
@@ -332,6 +346,11 @@ export function objectiveMarkerPlacement(
   const scale = Math.max(0, Math.min(...scales.filter((candidate) => candidate >= 0), 1));
   let x = centerX + dx * scale;
   const y = centerY + dy * scale;
+  for (const panel of rightPanels) {
+    if (y > panel.top - MARKER_CLEAR_PX && y < panel.bottom + MARKER_CLEAR_PX) {
+      x = Math.min(x, panel.left - MARKER_CLEAR_PX);
+    }
+  }
   if (x < 140 && y > viewportHeight - 190) x = 148;
   return { kind: 'edge', x, y, angle };
 }
@@ -575,12 +594,29 @@ export class ObjectivesPanel {
       this.markerEl.className = 'bf-obj-marker';
       return;
     }
-    const placement = objectiveMarkerPlacement(targetScreen.x, targetScreen.y, viewportWidth, viewportHeight);
+    const placement = objectiveMarkerPlacement(targetScreen.x, targetScreen.y, viewportWidth, viewportHeight,
+      this.rightPanels(viewportHeight));
     this.markerEl.className = `bf-obj-marker show ${placement.kind}`;
     this.markerEl.style.left = `${placement.x}px`;
     this.markerEl.style.top = `${placement.y}px`;
     this.markerEl.style.pointerEvents = objectiveMarkerPointerEvents(placement.kind);
     this.markerEl.style.setProperty('--bf-obj-angle', `${placement.angle}deg`);
+  }
+
+  /** This panel and the command cluster, from their published edges: no layout reads per frame. */
+  private rightPanels(viewportHeight: number): RightPanelRect[] {
+    const edge = (name: string, fallback: number): number =>
+      cssVarPx(this.root.style.getPropertyValue(name), fallback);
+    const panels: RightPanelRect[] = [];
+    const bottom = edge(OBJECTIVES_MESSAGE_TOP_VAR, 0) - OBJECTIVES_MESSAGE_GAP_PX;
+    if (bottom > 0) panels.push({ left: edge(OBJECTIVES_LEFT_VAR, Infinity), top: 0, bottom });
+    const clusterTop = edge(HUD_RIGHT_CLUSTER_TOP_VAR, viewportHeight);
+    if (clusterTop < viewportHeight) {
+      panels.push({
+        left: edge(HUD_RIGHT_CLUSTER_LEFT_VAR, Infinity), top: clusterTop, bottom: viewportHeight,
+      });
+    }
+    return panels;
   }
 
   /** Call once per frame; DOM content re-renders only when state/progress changes. */

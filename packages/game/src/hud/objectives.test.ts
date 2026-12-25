@@ -152,6 +152,18 @@ describe('objectiveMarkerPlacement', () => {
     expect(marker.kind).toBe('edge');
     expect(marker.x).toBeGreaterThanOrEqual(140);
   });
+
+  it('stands beside the panels on the right instead of on or under them', () => {
+    const objectives = { left: 560, top: 0, bottom: 118 };
+    const cluster = { left: 574, top: 190, bottom: 390 };
+    const panels = [objectives, cluster];
+    const at = (x: number, y: number) => objectiveMarkerPlacement(x, y, 844, 390, panels);
+    expect(at(2000, 260)).toMatchObject({ kind: 'edge', x: 546 }); // right: cluster in the way
+    expect(at(2000, -300)).toMatchObject({ kind: 'edge', x: 532 }); // up right: objectives
+    expect(at(700, 300)).toMatchObject({ kind: 'edge' }); // on screen, but behind the cluster
+    expect(at(700, 155)).toMatchObject({ kind: 'beacon', x: 700, y: 155 }); // the gap between them
+    expect(objectiveMarkerPlacement(2000, 260, 844, 390).x).toBe(816); // nothing selected
+  });
 });
 
 describe('objective marker hit testing', () => {
