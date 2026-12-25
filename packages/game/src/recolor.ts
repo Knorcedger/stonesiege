@@ -11,7 +11,30 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 /**
- * Exact-match substitution of the 3-tone magenta mask ramp with a player ramp,
+ * Index of the ramp tone a pixel carries, or -1. Opaque pixels must match exactly. A
+ * canvas stores premultiplied colour, so a translucent pixel reads back up to half a
+ * step at its own alpha away from the tone it was drawn with; allow just that much.
+ */
+function rampIndex(r: number, g: number, b: number, a: number, ramp: readonly Rgb[], count: number): number {
+  const slack = a === 255 ? 0 : Math.min(MAX_ALPHA_SLACK, Math.ceil(255 / (2 * a)) + 1);
+  let best = -1;
+  let bestError = Infinity;
+  for (let k = 0; k < count; k++) {
+    const m = ramp[k];
+    const error = Math.max(Math.abs(r - m[0]), Math.abs(g - m[1]), Math.abs(b - m[2]));
+    if (error <= slack && error < bestError) {
+      best = k;
+      bestError = error;
+    }
+  }
+  return best;
+}
+
+/** Under half the 51 steps between mask tones, so a faint pixel never takes its neighbour's. */
+const MAX_ALPHA_SLACK = 25;
+
+/**
+ * Substitution of the 3-tone magenta mask ramp with a player ramp,
  * in place, on RGBA pixel data. Ramps are ordered light/mid/dark to match
  * meta.bannerfall.maskPalette / playerRamps.
  */
@@ -19,19 +42,12 @@ export function swapPalette(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[],
   const n = Math.min(maskRamp.length, playerRamp.length);
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] === 0) continue;
-    const r = pixels[i];
-    const g = pixels[i + 1];
-    const b = pixels[i + 2];
-    for (let k = 0; k < n; k++) {
-      const m = maskRamp[k];
-      if (r === m[0] && g === m[1] && b === m[2]) {
-        const p = playerRamp[k];
-        pixels[i] = p[0];
-        pixels[i + 1] = p[1];
-        pixels[i + 2] = p[2];
-        break;
-      }
-    }
+    const k = rampIndex(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3], maskRamp, n);
+    if (k < 0) continue;
+    const p = playerRamp[k];
+    pixels[i] = p[0];
+    pixels[i + 1] = p[1];
+    pixels[i + 2] = p[2];
   }
 }
 
@@ -39,13 +55,7 @@ export function swapPalette(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[],
 export function containsMask(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[]): boolean {
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] === 0) continue;
-    const r = pixels[i];
-    const g = pixels[i + 1];
-    const b = pixels[i + 2];
-    for (let k = 0; k < maskRamp.length; k++) {
-      const m = maskRamp[k];
-      if (r === m[0] && g === m[1] && b === m[2]) return true;
-    }
+    if (rampIndex(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3], maskRamp, maskRamp.length) >= 0) return true;
   }
   return false;
 }
@@ -170,7 +180,7 @@ function dyeAroundMask(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[], tone
     const r = pixels[i];
     const g = pixels[i + 1];
     const b = pixels[i + 2];
-    if (maskRamp.some((m) => r === m[0] && g === m[1] && b === m[2])) continue;
+    if (rampIndex(r, g, b, pixels[i + 3], maskRamp, maskRamp.length) >= 0) continue;
     const dyed = dyePixel(r, g, b, tone);
     pixels[i] = dyed[0];
     pixels[i + 1] = dyed[1];

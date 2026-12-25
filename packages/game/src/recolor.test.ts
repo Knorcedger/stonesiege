@@ -41,6 +41,30 @@ describe('swapPalette (runtime-swap per ASSET_CONTRACT)', () => {
   });
 });
 
+describe('translucent mask pixels', () => {
+  /** What a canvas hands back for a colour stored premultiplied at 8 bits. */
+  const stored = (value: number, alpha: number): number =>
+    Math.min(255, Math.round((Math.round((value * alpha) / 255) * 255) / alpha));
+
+  it('swaps every tone at every alpha a premultiplied canvas can hold it apart', () => {
+    for (let alpha = 8; alpha <= 255; alpha++) {
+      MASK.forEach((tone, k) => {
+        const data = px([stored(tone[0], alpha), 0, stored(tone[2], alpha), alpha]);
+        expect(containsMask(data, MASK), `tone ${k} at alpha ${alpha}`).toBe(true);
+        swapPalette(data, MASK, BLUE);
+        expect([...data], `tone ${k} at alpha ${alpha}`).toEqual([...BLUE[k], alpha]);
+      });
+    }
+  });
+
+  it('leaves translucent art colours alone', () => {
+    const data = px([140, 60, 130, 200], [107, 140, 63, 40]);
+    const before = [...data];
+    swapPalette(data, MASK, BLUE);
+    expect([...data]).toEqual(before);
+  });
+});
+
 describe('containsMask', () => {
   it('detects mask pixels and ignores transparent ones', () => {
     expect(containsMask(px([204, 0, 204, 255]), MASK)).toBe(true);

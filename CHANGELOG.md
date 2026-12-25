@@ -6,6 +6,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Raiders, crossbowmen, housecarls, mangudai and fading bodies wear their owner's colour instead of
+  showing patches of magenta.
 - Farm fields fill the whole plot they occupy, and a freshly sown or exhausted field no longer looks
   ripe.
 - Objectives that count enemies down say how many are left instead of "Units 0/0".
