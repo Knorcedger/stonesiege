@@ -22,6 +22,10 @@ import { hasActiveRally } from './hud/cardModel';
 import { GAIA_NEUTRAL_COLOR, type ColorAccent } from './recolor';
 import { HALF_H, HALF_W, tileToWorld, worldToTile } from './camera';
 import { getSettings } from './settings';
+import {
+  CAST_SHADOW_ALPHA, CONTACT_SHADOW_ALPHA, SHADOW_TEXTURE_SIZE,
+  castShadowTransform, plotShadowTexture, roundShadowTexture,
+} from './groundDetail';
 import { tileVisibility } from './fog';
 import { PlayerResourceMemory } from './resourceMemory';
 
@@ -290,6 +294,11 @@ export function buildingArtKey(
 
 export interface EntityView extends WallJoinedArt {
   root: Container;
+  /** Ground shadows, in the layer below every entity so they never darken a neighbour. */
+  shadow: Container;
+  contactShadow: Sprite;
+  /** The sprite's own silhouette laid on the ground; hidden for buildings. */
+  castShadow: Sprite;
   ring: Graphics;
   /** Independent gate leaf/portcullis layer, drawn behind the permanent arch. */
   gateDoor: Sprite;
@@ -433,6 +442,7 @@ export class WorldLayer {
 
   /** Faint ground circles for the selected military units' true auto-acquire radius. */
   private aggroLayer = new Container();
+  private shadowLayer = new Container();
   private aggroViews = new Map<EntityId, { graphic: Graphics; range: number }>();
   private views = new Map<EntityId, EntityView>();
   private ghostViews = new Map<EntityId, GhostView>();
@@ -475,7 +485,9 @@ export class WorldLayer {
     private resourceMemory: PlayerResourceMemory = new PlayerResourceMemory(humanPlayer),
   ) {
     this.container.sortableChildren = true;
+    this.shadowLayer.zIndex = -2e9; // on the ground, under everything that stands on it
     this.aggroLayer.zIndex = -1e9; // below every entity, above terrain
+    this.container.addChild(this.shadowLayer);
     this.rallyOverlay.addChild(this.rallyFlags);
     this.container.addChild(this.aggroLayer);
   }
@@ -551,7 +563,7 @@ export class WorldLayer {
 
       let view = this.views.get(e.id);
       if (!visible || this.offCamera(displayed, alpha, worldView)) {
-        if (view) view.root.visible = false;
+        if (view) hideView(view);
         continue;
       }
       if (!view) {
@@ -559,6 +571,7 @@ export class WorldLayer {
         this.views.set(e.id, view);
       }
       view.root.visible = true;
+      view.shadow.visible = true;
       this.updateView(state, displayed!, view, alpha, tickFloat);
       // Garrisoned occupants never reach here: they are hidden above.
       if (displayed!.kind === 'unit' && displayed!.hp > 0 && displayed!.activity !== 'dying') {
@@ -570,7 +583,7 @@ export class WorldLayer {
       seen.add(remembered.id);
       let view = this.views.get(remembered.id);
       if (this.offCamera(remembered, alpha, worldView)) {
-        if (view) view.root.visible = false;
+        if (view) hideView(view);
         continue;
       }
       if (!view) {
@@ -578,6 +591,7 @@ export class WorldLayer {
         this.views.set(remembered.id, view);
       }
       view.root.visible = true;
+      view.shadow.visible = true;
       this.updateView(state, remembered, view, alpha, tickFloat);
     }
 
@@ -587,6 +601,7 @@ export class WorldLayer {
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {
         view.root.destroy({ children: true });
+        view.shadow.destroy({ children: true });
         this.views.delete(id);
         this.selection.delete(id);
       }
@@ -860,8 +875,16 @@ export class WorldLayer {
       cornerPrimaryMask, cornerSecondaryMask,
     );
     this.container.addChild(root);
+    const shadow = new Container();
+    const contactShadow = new Sprite(roundShadowTexture());
+    contactShadow.anchor.set(0.5);
+    contactShadow.tint = 0x000000;
+    const castShadow = new Sprite();
+    castShadow.tint = 0x000000;
+    shadow.addChild(castShadow, contactShadow);
+    this.shadowLayer.addChild(shadow);
     return {
-      root, ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
+      root, shadow, contactShadow, castShadow, ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
       sprite, gateDoor, gateOpenProgress: 0, gateLastTickFloat: 0, hpBar,
       lastFrameKey: '', lastAnim: '', animStartTick: 0, lastHpKey: '', lastRingKey: '', spriteTopPx: 0,
       renderFacing: 0,
@@ -1034,8 +1057,10 @@ export class WorldLayer {
         (this.assets.contentTopPx(resolvedName) - frame.anchorY * frame.texture.height)
           * frame.renderScale * artScale.y,
       );
+      placeShadow(e, view);
       view.lastFrameKey = key;
     }
+    view.shadow.position.copyFrom(view.root.position);
     const gateOpen = e.defId === 'gate' && this.openGates.has(e.id);
     if (view.gateDoor.visible) {
       const elapsed = view.gateLastTickFloat === 0
@@ -1446,6 +1471,67 @@ export function buildingHpBarY(spriteTopPx: number): number {
 export function unitHpBarY(defId: string, spriteTopPx: number): number {
   const base = -34;
   return isHeroUnit(defId) ? Math.min(base, Math.round(spriteTopPx) - 4) : base;
+}
+
+function hideView(view: EntityView): void {
+  view.root.visible = false;
+  view.shadow.visible = false;
+}
+
+/** Contact-shadow half-extents (world px) for things that stand on one spot. */
+function contactRadius(e: Entity): readonly [number, number] {
+  if (e.kind === 'resource') {
+    if (e.stump) return [9, 4.5];
+    switch (e.defId) {
+      case 'tree': return [17, 8];
+      case 'goldMine': case 'stoneMine': return [30, 15];
+      case 'berryBush': return [21, 10];
+      default: return [13, 6];
+    }
+  }
+  return (gameData.units[e.defId]?.speed ?? 0) > 1.1 ? [17, 8] : [11, 5.5];
+}
+
+/**
+ * Seat the current artwork on the ground. Units, animals and trees lay their own
+ * silhouette down to the right over a soft contact patch; buildings, whose art
+ * already includes a plot, get a feathered diamond instead, because shearing a
+ * floor as if it stood upright would smear it. Runs only when the frame changes.
+ */
+function placeShadow(e: Entity, view: EntityView): void {
+  const unit = 2 / SHADOW_TEXTURE_SIZE;
+  if (e.kind === 'building') {
+    view.castShadow.visible = false;
+    // Fields and bare foundations are flush with the ground and cast nothing.
+    const progress = e.buildProgress ?? 1000;
+    view.contactShadow.visible = e.defId !== 'farm' && progress >= 250;
+    const size = gameData.buildings[e.defId]?.size ?? 1;
+    const reach = progress < 1000 ? 5 : 9 + size * 3;
+    view.contactShadow.texture = plotShadowTexture();
+    view.contactShadow.alpha = CONTACT_SHADOW_ALPHA;
+    view.contactShadow.scale.set(
+      (size * HALF_W + reach) * unit, (size * HALF_H + reach * 0.5) * unit,
+    );
+    view.contactShadow.position.set(reach, 0);
+    return;
+  }
+  const [rx, ry] = contactRadius(e);
+  view.contactShadow.visible = true;
+  view.contactShadow.texture = roundShadowTexture();
+  view.contactShadow.alpha = CONTACT_SHADOW_ALPHA + 0.16;
+  view.contactShadow.scale.set(rx * unit, ry * unit);
+  view.contactShadow.position.set(2, 0);
+
+  // Mines, bushes and stumps are low mounds: the contact patch is their shadow.
+  const upright = e.kind === 'unit' || (e.defId === 'tree' && !e.stump);
+  view.castShadow.visible = upright && e.activity !== 'dying';
+  if (!view.castShadow.visible) return;
+  const cast = castShadowTransform(view.sprite.scale.y);
+  view.castShadow.texture = view.sprite.texture;
+  view.castShadow.anchor.copyFrom(view.sprite.anchor);
+  view.castShadow.scale.set(view.sprite.scale.x, cast.scaleY);
+  view.castShadow.skew.set(cast.skewX, 0);
+  view.castShadow.alpha = CAST_SHADOW_ALPHA;
 }
 
 /** Compact building bars: exactly half the old near-full-footprint width. */

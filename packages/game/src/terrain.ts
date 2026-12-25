@@ -10,10 +10,11 @@
 // channel draws as `ford` — a stony bed under the water — so a player following a
 // road to a river can see where it is crossable.
 
-import { Container, RenderTexture, Sprite, type Renderer } from 'pixi.js';
+import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js';
 import type { GameMap } from '@bf/sim/types';
 import { HALF_H, HALF_W } from './camera';
 import type { GameAssets } from './assets';
+import { createGroundTint, detailAt, paintDetail, surfaceVariant, tileHash } from './groundDetail';
 
 export const CHUNK_TILES = 16;
 const MAX_BAKED_CHUNKS = 30;
@@ -57,14 +58,6 @@ const ROAD_BEND_VARIANTS = 2;
 
 /** Variants of the half-tile fill wedge (`terr/road-fill/<edge>/<v>`). */
 const ROAD_FILL_VARIANTS = 2;
-
-/** Stable per-tile hash — the same tile always weathers (or does not) the same way. */
-function tileHash(x: number, y: number, salt: number): number {
-  let h = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(salt + 1, 83492791)) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 0x27d4eb2d) >>> 0;
-  return (h ^ (h >>> 15)) >>> 0;
-}
 
 /** How far a ford may reach through shallows before it stops being a crossing. */
 const FORD_REACH = 32;
@@ -277,6 +270,8 @@ function chunkKey(cx: number, cy: number): number {
 
 export class TerrainLayer {
   readonly container = new Container();
+  /** Baked chunks; the ground tint always composites over all of them. */
+  private chunkLayer = new Container();
   private chunks = new Map<number, Chunk>();
   private dirty = new Set<number>();
   private frame = 0;
@@ -293,6 +288,9 @@ export class TerrainLayer {
     this.chunksX = Math.ceil(map.width / CHUNK_TILES);
     this.chunksY = Math.ceil(map.height / CHUNK_TILES);
     this.fords = fordTiles(map);
+    this.container.addChild(this.chunkLayer);
+    const tint = createGroundTint(map);
+    if (tint) this.container.addChild(tint);
   }
 
   /** Mark a tile's chunk (and boundary neighbors) for rebake. */
@@ -348,7 +346,7 @@ export class TerrainLayer {
       while (this.chunks.size > MAX_BAKED_CHUNKS) {
         const [key, chunk] = sorted.shift()!;
         if (chunk.lastUsed === this.frame) break; // everything left is visible
-        this.container.removeChild(chunk.sprite);
+        this.chunkLayer.removeChild(chunk.sprite);
         chunk.sprite.destroy();
         chunk.rt.destroy(true);
         this.chunks.delete(key);
@@ -362,7 +360,7 @@ export class TerrainLayer {
       chunk.rt.destroy(true);
     }
     this.chunks.clear();
-    this.container.destroy({ children: true });
+    this.container.destroy({ children: true, texture: true, textureSource: true });
   }
 
   private chunkBounds(cx: number, cy: number): { x0: number; y0: number; x1: number; y1: number } {
@@ -390,7 +388,7 @@ export class TerrainLayer {
     rt.source.scaleMode = 'linear';
     const sprite = new Sprite(rt);
     sprite.position.set(b.x0, b.y0);
-    this.container.addChild(sprite);
+    this.chunkLayer.addChild(sprite);
     return { cx, cy, rt, sprite, lastUsed: this.frame };
   }
 
@@ -415,7 +413,7 @@ export class TerrainLayer {
     const ground = roadGroundId(this.map, x, y);
     if (ground === null) return null;
     const variants = this.variantCount(ground);
-    const variant = variants > 0 ? ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % variants : 0;
+    const variant = surfaceVariant(x, y, variants);
     return this.assets.resolveFrame(`terr/${ground}/${variant}`);
   }
 
@@ -438,7 +436,7 @@ export class TerrainLayer {
       family = 'road';
     }
     const variants = this.variantCount(family);
-    const variant = variants > 0 ? ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % variants : 0;
+    const variant = surfaceVariant(x, y, variants);
     return this.assets.resolveFrame(`terr/${family}/${variant}`);
   }
 
@@ -486,6 +484,8 @@ export class TerrainLayer {
   private bakeChunk(chunk: Chunk): void {
     const b = this.chunkBounds(chunk.cx, chunk.cy);
     const temp = new Container();
+    // Collected into one Graphics and added last, so no later tile paints over it.
+    const detail = new Graphics();
     const x0t = chunk.cx * CHUNK_TILES;
     const y0t = chunk.cy * CHUNK_TILES;
     const x1t = Math.min(this.map.width, x0t + CHUNK_TILES);
@@ -556,9 +556,13 @@ export class TerrainLayer {
           tspr.position.set(lx, ly);
           temp.addChild(tspr);
         }
+
+        const kind = detailAt(this.map, tx, ty);
+        if (kind) paintDetail(detail, kind, tx, ty, lx, ly);
       }
     }
 
+    temp.addChild(detail);
     this.renderer.render({ container: temp, target: chunk.rt, clear: true });
     temp.destroy({ children: true, texture: false });
   }

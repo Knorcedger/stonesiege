@@ -16,6 +16,15 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   direction: its planted foot travelled with the unit instead of against it, and the rear-facing
   cycle read its foot heights from the front-facing table.
 
+### Changed
+
+- The battlefield no longer looks like one repeated tile. Ground variants are scattered properly
+  instead of repeating every four tiles, meadows shift between lush and sun-bleached, water darkens
+  away from the bank, and tufts, flowers and stones grow in the open country between roads.
+- Units, animals, trees, resources and buildings now cast soft shadows, so they stand on the ground
+  instead of floating over it.
+- The edge of the fog of war is a soft curve instead of a staircase of tiles.
+
 ### Added
 
 - Campaign heroes now stand out from the troops around them. William Wallace and every

@@ -1,4 +1,4 @@
-// Fog-of-war overlay: a low-res (1 px per tile) canvas texture mapped onto the
+// Fog-of-war overlay: a low-res, blurred canvas texture mapped onto the
 // iso plane with a linear matrix transform — a tile-space pixel square lands
 // exactly on the tile's screen diamond. Updated only when the visibility grid
 // changes. ART_BIBLE §8.4: unexplored = solid black, explored = 45% black,
@@ -26,12 +26,57 @@ export function tileVisibility(
   return visibility[ty * map.width + tx];
 }
 
+/** Fog texels per tile edge: enough for a rounded sight edge, cheap to refill. */
+export const FOG_RES = 3;
+/** Blur radius in texels; two box passes approximate a gaussian. */
+const FOG_BLUR = 2;
+
+/** One box-blur pass along a row (step 1) or column (step = width), edges clamped. */
+function boxBlurLine(
+  src: Float32Array, dst: Float32Array, start: number, step: number, length: number,
+): void {
+  const at = (i: number): number => src[start + Math.min(length - 1, Math.max(0, i)) * step];
+  const span = FOG_BLUR * 2 + 1;
+  let sum = 0;
+  for (let i = -FOG_BLUR; i <= FOG_BLUR; i++) sum += at(i);
+  for (let i = 0; i < length; i++) {
+    dst[start + i * step] = sum / span;
+    sum += at(i + FOG_BLUR + 1) - at(i - FOG_BLUR);
+  }
+}
+
+/**
+ * Tile darkness upsampled to FOG_RES and blurred, so the sight edge is a soft
+ * curve instead of the staircase the tile grid projects to. Purely visual: what
+ * may be drawn is still decided per tile by `tileVisibility`.
+ */
+export function smoothFog(alpha: Uint8Array, width: number, height: number): Float32Array {
+  const w = width * FOG_RES;
+  const h = height * FOG_RES;
+  const a = new Float32Array(w * h);
+  const b = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = Math.floor(y / FOG_RES) * width;
+    for (let x = 0; x < w; x++) a[y * w + x] = alpha[row + Math.floor(x / FOG_RES)];
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) boxBlurLine(a, b, y * w, 1, w);
+    for (let x = 0; x < w; x++) boxBlurLine(b, a, x, w, h);
+  }
+  return a;
+}
+
 export class FogLayer {
   readonly sprite: Sprite;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private imageData: ImageData;
   private texture: Texture;
+  /** Smoothed copy that is drawn over the battlefield; `canvas` stays per-tile. */
+  private softCanvas: HTMLCanvasElement;
+  private softCtx: CanvasRenderingContext2D;
+  private softImage: ImageData;
+  private alpha: Uint8Array;
   private lastVis: Uint8Array | null = null;
 
   constructor(map: GameMap) {
@@ -44,16 +89,33 @@ export class FogLayer {
     for (let i = 0; i < this.imageData.data.length; i += 4) this.imageData.data[i + 3] = 255;
     this.ctx.putImageData(this.imageData, 0, 0);
 
-    this.texture = Texture.from(this.canvas);
+    this.alpha = new Uint8Array(map.width * map.height).fill(255);
+    this.softCanvas = document.createElement('canvas');
+    this.softCanvas.width = map.width * FOG_RES;
+    this.softCanvas.height = map.height * FOG_RES;
+    this.softCtx = this.softCanvas.getContext('2d')!;
+    this.softImage = this.softCtx.createImageData(this.softCanvas.width, this.softCanvas.height);
+    this.drawSoft();
+
+    this.texture = Texture.from(this.softCanvas);
     this.texture.source.scaleMode = 'linear'; // soft fog edges
     this.sprite = new Sprite(this.texture);
     // tile-space -> world px: (tx,ty) -> ((tx-ty)*32, (tx+ty)*16)
-    this.sprite.setFromMatrix(new Matrix(HALF_W, HALF_H, -HALF_W, HALF_H, 0, 0));
+    this.sprite.setFromMatrix(new Matrix(
+      HALF_W / FOG_RES, HALF_H / FOG_RES, -HALF_W / FOG_RES, HALF_H / FOG_RES, 0, 0,
+    ));
   }
 
   /** The tile-space fog canvas (reused by the minimap). */
   get fogCanvas(): HTMLCanvasElement {
     return this.canvas;
+  }
+
+  private drawSoft(): void {
+    const soft = smoothFog(this.alpha, this.canvas.width, this.canvas.height);
+    const data = this.softImage.data;
+    for (let i = 0; i < soft.length; i++) data[i * 4 + 3] = Math.round(soft[i]);
+    this.softCtx.putImageData(this.softImage, 0, 0);
   }
 
   /** Redraw if the visibility grid changed. Returns true when it did. */
@@ -63,9 +125,11 @@ export class FogLayer {
     const data = this.imageData.data;
     for (let i = 0; i < visibility.length; i++) {
       const v = visibility[i];
-      data[i * 4 + 3] = v === 2 ? 0 : v === 1 ? EXPLORED_ALPHA : 255;
+      this.alpha[i] = v === 2 ? 0 : v === 1 ? EXPLORED_ALPHA : 255;
+      data[i * 4 + 3] = this.alpha[i];
     }
     this.ctx.putImageData(this.imageData, 0, 0);
+    this.drawSoft();
     this.texture.source.update();
     return true;
   }
