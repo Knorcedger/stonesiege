@@ -108,6 +108,8 @@ interface SnapshotSearch {
   heapCost: number[];
   heapTile: number[];
   waiting: Array<[number, number[]]>;
+  /** Added to v1 with aimed searches; absent legacy saves finish theirs undirected. */
+  aim?: number[];
 }
 
 /** The full v1 snapshot schema. Consumers should treat GameSnapshot as opaque. */
@@ -233,6 +235,7 @@ export function serializeSimState(state: SimState): GameSnapshot {
       heapCost: s.heapCost,
       heapTile: s.heapTile,
       waiting: s.waiting,
+      ...(s.aim ? { aim: s.aim } : {}),
     })),
     motion: pairsOf(state.motion),
     foundations: pairsOf(state.foundations),
@@ -387,6 +390,7 @@ export function restoreSimState(snapshot: GameSnapshot): SimState {
     heapCost: s.heapCost,
     heapTile: s.heapTile,
     waiting: s.waiting,
+    ...(s.aim ? { aim: s.aim } : {}),
   })));
 
   // sanity: ages must be valid (guards against hand-edited snapshots feeding AGES.indexOf -1)

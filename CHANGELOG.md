@@ -6,6 +6,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- A large army sets off together. On big maps the last soldiers of a sixty-strong formation used to
+  stand still for more than three seconds after the order.
 - Crossbowmen, monks, archers and other troops no longer lose the top of their heads in some
   directions, soldiers stay the same size when they stop or strike, and a falling body or a raised
   weapon is no longer cut off at the edge of its picture.

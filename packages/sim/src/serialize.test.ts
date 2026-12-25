@@ -93,13 +93,16 @@ function scriptFor(game: Game, tick: number): Command[] {
     case 490: // garrison walks in flight at the snapshot (one villager keeps chopping)
       if (tc2 && vills2.length > 1) cmds.push({ kind: 'garrison', player: 2, units: vills2.slice(0, 2), targetId: tc2.id });
       break;
-    case 499: // cross-map group move: the path search is mid-expansion at tick 500
+    case 499: { // a walled-in soldier's search floods the whole map: mid-expansion at tick 500
+      const penned = ref('sz-p1');
+      if (penned !== undefined) cmds.push({ kind: 'move', player: 1, units: [penned], x: fp(110), y: fp(110) });
       cmds.push({
         kind: 'move', player: 1,
         units: [...vills1.slice(1), ...(scout1 ? [scout1.id] : [])],
         x: fp(110), y: fp(110),
       });
       break;
+    }
     case 540: { // post-resume: retask the marchers onto gold
       const mine = nearestGaia(game, 'goldMine', tc1);
       if (mine) cmds.push({ kind: 'gather', player: 1, units: vills1, targetId: mine.id });
@@ -123,6 +126,20 @@ function scriptFor(game: Game, tick: number): Command[] {
   return cmds;
 }
 
+/** A soldier ringed by walls, on the first open 3x3 patch: no order can ever reach him. */
+function spawnPennedSoldier(game: Game): void {
+  const ring = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ dx, dy })));
+  for (let y = 40; y < 80; y++) {
+    for (let x = 40; x < 80; x++) {
+      if (!ring.every(({ dx, dy }) => game.isWalkable(x + dx, y + dy))) continue;
+      game.ops!.spawn(ring.map(({ dx, dy }) => (dx === 0 && dy === 0
+        ? { defId: 'militia', player: 1, tileX: x, tileY: y, ref: 'sz-p1' }
+        : { defId: 'stoneWall', player: 1, tileX: x + dx, tileY: y + dy })));
+      return;
+    }
+  }
+}
+
 /** Tick 455: drop a battle + a monk next to p2's TC via Game.ops (both runs identical). */
 function spawnSkirmish(game: Game): void {
   const tc2 = entitiesOf(game.state.entities, 2, 'townCenter')[0];
@@ -135,6 +152,7 @@ function spawnSkirmish(game: Game): void {
     { defId: 'militia', player: 2, tileX: tc2.tileX - 2, tileY: tc2.tileY + 4, ref: 'sz-d1' },
     { defId: 'militia', player: 2, tileX: tc2.tileX - 1, tileY: tc2.tileY + 4, ref: 'sz-d2' },
   ]);
+  spawnPennedSoldier(game);
 }
 
 function makeGame(): Game {
