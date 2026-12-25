@@ -2,7 +2,7 @@
 // expandable sequenced list with throttled live progress, and screen-space
 // guidance for spatial goals.
 
-import type { ObjectiveGuideReadout, ObjectiveTargetTile } from '@bf/scenarios';
+import type { ObjectiveGoalReadout, ObjectiveGuideReadout, ObjectiveTargetTile } from '@bf/scenarios';
 import {
   cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
   OBJECTIVES_HEAD_BOTTOM_VAR, OBJECTIVES_LEFT_VAR, OBJECTIVES_MESSAGE_GAP_PX,
@@ -94,10 +94,24 @@ export function objectiveProgressDue(currentTick: number, lastReadTick: number):
   return lastReadTick < 0 || currentTick - lastReadTick >= OBJECTIVE_PROGRESS_INTERVAL_TICKS;
 }
 
+/**
+ * Goals worth a chip. A countdown that already reads zero while its objective is
+ * still open is waiting for something else (a wave that has not landed yet), so
+ * a finished chip there would be a lie.
+ */
+export function objectiveVisibleGoals(objective?: ObjectiveItem): readonly ObjectiveGoalReadout[] {
+  const goals = objective?.readout?.goals ?? [];
+  return objective?.state === 'open' ? goals.filter((goal) => !(goal.countdown && goal.done)) : goals;
+}
+
+/** Countdowns say how many are left; everything else says how far along it is. */
+export function objectiveGoalText(goal: ObjectiveGoalReadout): string {
+  if (!goal.countdown) return `${goal.label} ${goal.have}/${goal.need}`;
+  return `${goal.label} ${Math.max(0, goal.have - goal.need)}`;
+}
+
 export function objectiveProgressSummary(objective?: ObjectiveItem): string {
-  return objective?.readout?.goals
-    .map((goal) => `${goal.label} ${goal.have}/${goal.need}`)
-    .join(' · ') ?? '';
+  return objectiveVisibleGoals(objective).map(objectiveGoalText).join(' · ');
 }
 
 export function objectiveDisplayState(objective: ObjectiveItem, currentId?: string): ObjectiveDisplayState {
@@ -680,13 +694,14 @@ export class ObjectivesPanel {
     const text = document.createElement('span');
     text.textContent = objective.text;
     body.appendChild(text);
-    if ((objective.readout?.goals.length ?? 0) > 0) {
+    const goals = objectiveVisibleGoals(objective);
+    if (goals.length > 0) {
       const progress = document.createElement('div');
       progress.className = 'bf-obj-progress';
-      for (const goal of objective.readout!.goals) {
+      for (const goal of goals) {
         const chip = document.createElement('span');
         chip.className = `bf-obj-chip${goal.done ? ' done' : ''}`;
-        chip.textContent = `${goal.label} ${goal.have}/${goal.need}`;
+        chip.textContent = objectiveGoalText(goal);
         progress.appendChild(chip);
       }
       body.appendChild(progress);

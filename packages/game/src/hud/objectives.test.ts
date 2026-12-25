@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoOpenObjectives, objectiveDisplayState, objectiveListFits, objectiveListMaxHeightPx,
   objectiveMarkerPlacement, objectiveProgressDue, objectiveMarkerPointerEvents,
-  objectivePanelPointerEvents, objectiveProgressSummary, objectiveRows,
+  objectiveGoalText, objectivePanelPointerEvents, objectiveProgressSummary, objectiveRows,
   objectiveSequencePosition, ObjectivesModel,
   OBJECTIVE_LIST_GAP_PX, OBJECTIVE_LIST_MIN_PX,
   RESOLVED_COLLAPSE_MIN, resolvedSummaryLabel, resolvedSummaryMark,
@@ -95,6 +95,22 @@ describe('ObjectivesModel', () => {
     });
     expect(objectiveProgressSummary(m.current)).toBe('Food 92/150 · Houses 1/2');
     expect(objectiveProgressSummary()).toBe('');
+  });
+
+  it('shows what is left of a countdown and nothing while it only looks finished', () => {
+    const left = (have: number) => ({
+      id: 'hold',
+      goals: [{ label: 'Enemies left', have, need: 0, done: have <= 0, countdown: true as const }],
+    });
+    const m = new ObjectivesModel();
+    m.add('hold', 'Your camp must stand');
+    m.setReadout(left(0));
+    expect(objectiveProgressSummary(m.current)).toBe('');
+    m.setReadout(left(12));
+    expect(objectiveProgressSummary(m.current)).toBe('Enemies left 12');
+    m.complete('hold');
+    expect(objectiveProgressSummary(m.items()[0])).toBe('Enemies left 0');
+    expect(objectiveGoalText({ label: 'Remaining', have: 5, need: 2, done: false, countdown: true })).toBe('Remaining 3');
   });
 });
 
