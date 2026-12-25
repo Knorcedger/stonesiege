@@ -21,6 +21,7 @@ import type { Graphics } from 'pixi.js';
 import {
   GAIA, fp,
   type Command, type Entity, type EntityId, type Formation, type GameState, type PlayerId,
+  type RememberedResourceSpot,
 } from '@bf/sim/types';
 import { PENDING_COMMAND_KINDS } from '@bf/sim/commands';
 import { gameData } from '@bf/data';
@@ -237,6 +238,14 @@ export function isVillagerGatherTargetAt(
   const size = gameData.buildings[e.defId]?.size ?? 1;
   return tile.x >= e.tileX && tile.x < e.tileX + size
     && tile.y >= e.tileY && tile.y < e.tileY + size;
+}
+
+/** Where and what a resource was when last seen: under fog it may be gone by now. */
+export function seenResource(
+  seen: RememberedResourceSpot | null | undefined,
+): RememberedResourceSpot {
+  if (seen?.resourceType === undefined) return {};
+  return { resourceType: seen.resourceType, tileX: seen.tileX, tileY: seen.tileY };
 }
 
 function pointerInsideBuilding(e: Entity, wx: number, wy: number): boolean {
@@ -864,6 +873,7 @@ export class InputController {
             x: p.rally ? p.rally.x : p.x,
             y: p.rally ? p.rally.y : p.y,
             targetId: p.rally?.targetId,
+            ...seenResource(p.rally),
           });
         }
       };
@@ -872,6 +882,7 @@ export class InputController {
         x: target ? target.x : fp(worldToTile(wx, wy).x),
         y: target ? target.y : fp(worldToTile(wx, wy).y),
         targetId: target?.id,
+        ...seenResource(target),
       });
       for (const b of buildings.slice(0, -1)) this.host.issue(rallyCmd(b));
       this.host.issueWithUndo(
@@ -912,7 +923,10 @@ export class InputController {
     if (gatherTarget && villagers.length > 0) {
       if (can('gather')) {
         this.host.issueWithUndo(
-          { kind: 'gather', player: human, units: villagers.map((e) => e.id), targetId: gatherTarget.id },
+          {
+            kind: 'gather', player: human, units: villagers.map((e) => e.id), targetId: gatherTarget.id,
+            ...seenResource(gatherTarget),
+          },
           'Gather', undoStop,
         );
         if (military.length > 0) {

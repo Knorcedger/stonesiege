@@ -166,6 +166,23 @@ describe('InputController touch command dispatch', () => {
     expect(armedVerb()).toBeNull();
   });
 
+  it('tells the sim what a resource looked like, since a fogged one may be gone', () => {
+    const tree = ent({
+      kind: 'resource', defId: 'tree', player: GAIA, resourceType: 'wood', amountLeft: 100,
+      tileX: 20, tileY: 20, x: 20 * 256 + 128, y: 20 * 256 + 128,
+    });
+    const seen = { targetId: tree.id, resourceType: 'wood', tileX: 20, tileY: 20 };
+    const villager = ent({ defId: 'villager', player: HUMAN });
+    const order = controllerHarness([villager], null, [tree]);
+    order.tap();
+    expect(order.issued).toEqual([{ kind: 'gather', player: HUMAN, units: [villager.id], ...seen }]);
+
+    const tc = ent({ kind: 'building', defId: 'townCenter', player: HUMAN });
+    const rally = controllerHarness([tc], 'rally', [tree]);
+    rally.tap();
+    expect(rally.issued[0]).toMatchObject({ kind: 'setRally', buildingId: tc.id, ...seen });
+  });
+
   it('moves a selected villager on an unarmed ground tap without deselecting it', () => {
     const villager = ent({ defId: 'villager', player: HUMAN });
     const { issued, tap, deselects, selectionChanges } = controllerHarness([villager], null);

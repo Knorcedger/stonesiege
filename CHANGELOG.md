@@ -24,6 +24,26 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - Browser shortcuts such as Cmd+S no longer move the map, and a slow mouse click is no longer taken
   for a long press.
 - Menus, loading screens and the HUD keep clear of notches and rounded corners.
+- Villagers no longer drop their job and stand idle when they cannot get to a resource. In a crowd
+  at a forest edge they wait a moment, then take the next tree they can reach, and they only give
+  up when nothing similar is reachable nearby.
+- Villagers who finish a lumber camp, mill, or mining camp start on the nearest matching resource.
+  A group sent to one farm spreads out over the free farms around it. Placing a building where a
+  villager is working moves them aside without making them forget the job.
+- A rally point on a resource that has run out sends new villagers to the next one nearby, and a
+  rally on a farm that already has a farmer sends them to a free farm. Soldiers rallied to a
+  resource simply walk there.
+- Rally points set on open ground work again. The game confirmed them but never applied them.
+- Villagers who run into a Town Center or tower during a raid come back out by themselves about nine
+  seconds after the last enemy leaves, and go back to their old job or similar work close to it.
+  Villagers you garrison yourself, or call in with the Town Bell, still wait for your order.
+- One enemy scout no longer sends the whole village into hiding. Only the villager it hits runs, and
+  the general alarm needs at least two enemy soldiers nearby. Villagers who find the shelter full
+  return to work instead of forgetting their job.
+- Sending villagers to a resource you remember under the fog works even if it has been used up since.
+  They walk there and take the next one of the same kind close by, or stop at the spot if there is
+  none. Before, they ignored the order. Rally points on remembered resources behave the same way.
+
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs

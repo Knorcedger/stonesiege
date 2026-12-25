@@ -5,13 +5,14 @@ import { gameData } from '@bf/data';
 import type { ClassValue, GatherTask } from '@bf/data';
 import { FP, GAIA } from './types';
 import type {
-  AgeId, Entity, EntityId, Fixed, GameMap, PlayerId, PlayerState, ProductionSpeed, Stockpile,
-  UnitIntent,
+  AgeId, Entity, EntityId, Fixed, GameMap, PlayerId, PlayerState, ProductionSpeed,
+  ResourceType, Stockpile, UnitIntent,
 } from './types';
 import type { SimRng } from './rng';
 import type { SpatialGrid } from './spatial';
 import type { PlayerModifierTable, ResolvedBuildingStats, ResolvedUnitStats } from './stats';
 import type { GroupSearch } from './path';
+import type { WorkPlace } from './savedWork';
 
 /** Per-unit movement state (exists only while the unit has an active move order). */
 export interface Motion {
@@ -76,6 +77,17 @@ export interface GatherInfo {
   farmSpotIndex?: number;
   nextFarmMoveTick?: number;
   farmRepositioning?: boolean;
+  /** Targets that could not be approached since the last time this villager worked. */
+  failedTargetIds?: EntityId[];
+  /** Earliest tick for the next approach attempt: retries wait for a crowd to move. */
+  nextRetryTick?: number;
+  /**
+   * Set while walking to (lastX, lastY) without a live target: on arrival the villager
+   * looks around that tile for this resource type, or stops there.
+   */
+  searchType?: ResourceType;
+  /** Stepping off a newly placed building site; work waits until it is clear or `until`. */
+  yielding?: { siteId: EntityId; until: number };
 }
 
 /** A villager running for a garrison after taking damage (GDD villager-flee rule). */
@@ -86,6 +98,18 @@ export interface FleeState {
   townBell?: boolean;
   /** The task the flee interrupted — restored by ungarrison (AoE2 return-to-work bell). */
   savedIntent?: UnitIntent;
+  /** Where that task was, so similar work can be found if its target is gone. */
+  workPlace?: WorkPlace;
+}
+
+/** A villager inside a building because it fled or answered the Town Bell. */
+export interface ShelterInfo {
+  /**
+   * Last tick a threat was near the shelter; it leaves on its own some seconds later.
+   * Absent for Town Bell callers, who stay until the bell is rung again.
+   */
+  threatTick?: number;
+  workPlace?: WorkPlace;
 }
 
 /** Under-repair building: scaled HP accumulator + scaled resource debt (cost trickle). */
@@ -262,6 +286,8 @@ export interface SimState {
    * return-to-work bell). Entries die with the unit or with any explicit new order.
    */
   shelterIntents: Map<EntityId, UnitIntent>;
+  /** Shelter bookkeeping per sheltering villager (absent in older saves). */
+  shelters: Map<EntityId, ShelterInfo>;
   /** Gaia-animal (wolf) attack cooldowns: next allowed strike tick. */
   animalCd: Map<EntityId, number>;
   /** Carcass rot accumulators (scaled like GatherInfo.acc). */

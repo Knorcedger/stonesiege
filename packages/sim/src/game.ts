@@ -133,6 +133,7 @@ export function createGame(config: GameConfig): Game {
     gather: new Map(),
     fleeing: new Map(),
     shelterIntents: new Map(),
+    shelters: new Map(),
     animalCd: new Map(),
     decayAcc: new Map(),
     repairs: new Map(),

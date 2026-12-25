@@ -30,7 +30,7 @@ describe('villager flee + garrison entry', () => {
     ], [player()]));
     const vid = game.state.refs.get('v')!;
     const tcId = game.state.refs.get('tc')!;
-    run(game, 400);
+    run(game, 200); // the TC shoots the wolf; they come back out some seconds after that
 
     const v = game.state.entities.get(vid)!;
     expect(v.hp).toBeLessThan(25); // it was bitten first
@@ -106,7 +106,7 @@ describe('villager flee + garrison entry', () => {
     ], [player()]));
     const vid = game.state.refs.get('v')!;
     const tcId = game.state.refs.get('tc')!;
-    run(game, 400);
+    run(game, 200); // the TC shoots the wolf; they come back out some seconds after that
     expect(game.state.entities.get(vid)!.garrisonedIn).toBe(tcId);
 
     game.advance([{ kind: 'deleteEntity', player: HUMAN, entityId: tcId }]);

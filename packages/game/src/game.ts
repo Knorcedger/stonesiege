@@ -35,7 +35,7 @@ import { AudioEngine } from './audio/engine';
 import { Narrator, createBrowserSpeech, primeSpeechOnGesture } from './audio/narration';
 import { createRecordedSpeech, createVoiceManifestFetch } from './audio/recordedSpeech';
 import { GameAudio } from './audio/events';
-import { InputController, type InputHost } from './input';
+import { InputController, seenResource, type InputHost } from './input';
 import { Hud, type HudHost } from './hud/hud';
 import { buildingRemovalPresentation } from './hud/buildingRemoval';
 import { AGE_LABEL, type ArmedVerb } from './hud/cardModel';
@@ -1002,7 +1002,9 @@ async function bootGame(
     }
     if (cmd.kind === 'attack' || cmd.kind === 'gather' || cmd.kind === 'repair'
       || cmd.kind === 'garrison' || cmd.kind === 'convert' || cmd.kind === 'heal') {
-      const target = st.entities.get(cmd.targetId);
+      // A remembered resource that is gone still pulses: silence would give that away.
+      const target = st.entities.get(cmd.targetId)
+        ?? resourceMemory.hiddenMissing(st).find((seen) => seen.id === cmd.targetId);
       if (target) fx.showTargetPing(target, st.tick, cmd.kind === 'attack' ? 'attack' : 'work');
     }
   };
@@ -1174,7 +1176,7 @@ async function bootGame(
       const prev = b.rally ? { ...b.rally } : null;
       issue({ kind: 'setRally', player: humanPlayer, buildingId, x: b.x, y: b.y });
       hud.showUndoToast('Rally cleared', prev ? () => {
-        issue({ kind: 'setRally', player: humanPlayer, buildingId, x: prev.x, y: prev.y, targetId: prev.targetId });
+        issue({ kind: 'setRally', player: humanPlayer, buildingId, x: prev.x, y: prev.y, targetId: prev.targetId, ...seenResource(prev) });
       } : null);
     },
     destroyBuilding: (buildingId) => {
