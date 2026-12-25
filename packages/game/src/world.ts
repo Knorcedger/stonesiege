@@ -800,7 +800,7 @@ export class WorldLayer {
       // Garrisoned units sit at their host building's anchor but are not drawn —
       // they must never steal a tap aimed at the building itself.
       if (!visible || displayed!.activity === 'dying' || displayed!.garrisonedIn !== undefined) continue;
-      const d = entityPickDistance(displayed!, wx, wy);
+      const d = entityPickDistance(displayed!, wx, wy, this.views.get(e.id)?.spriteTopPx);
       if (d <= slop) results.push({ entity: displayed!, dist: d });
     }
     for (const remembered of this.resourceMemory.hiddenMissing(state)) {
@@ -1541,8 +1541,14 @@ export function isHiddenInHost(e: Entity): boolean {
  * Approximate distance from a pointer to an entity's selectable visual body.
  * A building interior stays selectable, but never receives a huge negative score:
  * a directly clicked unit standing on a farm/building must sort ahead of its host plot.
+ *
+ * `spriteTopPx` is the drawn figure's top above its feet (negative). A hit on the
+ * figure above the disc at its feet counts, but only a direct one: extending the
+ * tap tolerance up there too would turn orders given just behind an army into
+ * selections. It scores below the disc's centre, so a unit clicked on the feet
+ * beats the head of one standing in front of it.
  */
-export function entityPickDistance(e: Entity, wx: number, wy: number): number {
+export function entityPickDistance(e: Entity, wx: number, wy: number, spriteTopPx = 0): number {
   if (e.kind === 'building') {
     const tile = worldToTile(wx, wy);
     const size = gameData.buildings[e.defId]?.size ?? 1;
@@ -1553,8 +1559,16 @@ export function entityPickDistance(e: Entity, wx: number, wy: number): number {
   }
   const p = tileToWorld(e.x / FP, e.y / FP);
   const bodyCy = p.y - (e.kind === 'unit' ? 12 : 8);
-  return Math.hypot(wx - p.x, wy - bodyCy) - 12;
+  const disc = Math.hypot(wx - p.x, wy - bodyCy) - 12;
+  if (e.kind === 'unit' && wy < bodyCy && wy >= p.y + spriteTopPx) {
+    const beside = Math.abs(wx - p.x) - UPPER_BODY_HALF_W;
+    if (beside <= 0) return Math.min(disc, beside);
+  }
+  return disc;
 }
+
+/** Half-width (world px) of a figure above the disc at its feet: torso and head, not the weapon. */
+const UPPER_BODY_HALF_W = 9;
 
 const TILE_W_SAFE = HALF_W * 2;
 

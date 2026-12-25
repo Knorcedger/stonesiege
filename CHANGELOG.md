@@ -6,6 +6,7 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Clicking a unit on its body or head selects that unit, not the building behind it.
 - The arrow to an off-screen objective stands beside the selection and objectives panels, never on or
   under them.
 - On a portrait phone the clock, help and pause buttons stay together at the right of the top bar.
