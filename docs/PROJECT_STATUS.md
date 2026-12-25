@@ -9,8 +9,8 @@ StoneSiege is a playable single-player RTS in **alpha**. The public browser buil
 | Area | State |
 |---|---|
 | Browser build | Public at [play.stonesiegegame.com](https://play.stonesiegegame.com) |
-| Android | Version 0.1.2, build 7 configured for Google Play internal testing |
-| iOS | Version 0.1.2, build 6 configured for TestFlight internal testing |
+| Android | Version 0.1.3, build 8 configured for Google Play internal testing |
+| iOS | Version 0.1.3, build 7 configured for TestFlight internal testing |
 | Website | Live at [stonesiegegame.com](https://stonesiegegame.com) |
 | Repository | Public at [github.com/Knorcedger/stonesiege](https://github.com/Knorcedger/stonesiege) |
 | Accounts, ads, purchases | None in the current build |

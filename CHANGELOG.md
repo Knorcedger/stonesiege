@@ -4,6 +4,154 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ## Unreleased
 
+## 0.1.3 — 2026-12-26
+
+### Added
+
+- **Thirty-six campaign chapters with their own battlefields.** The Henry V, Hardrada, Joan of Arc,
+  Chinggis Khan, Alexios, and Saladin chapters used to share a handful of maps and armies. Each now
+  has its own ground, starting force, and mid-mission turn drawn from its story. Journeys meet
+  ambushes on the road, field battles end by taking the enemy's ground, and holding a camp needs
+  you to defend it: leaving the game alone no longer wins.
+- **Learn to play.** New players are offered the first Wallace chapter as the main title action.
+  Practice starts on Beginner until the first win, and a finished practice match offers Play again
+  and, after a defeat, an easier opponent.
+- **How to control**, in Help and in the pause menu, lists the touch gestures or the mouse and
+  keyboard controls for the device in use. Two one-time tips point out idle villagers and box
+  selection when they first matter. Help now pauses the match.
+- Touch: a ring and a light vibration show when a hold has registered, holding the soldier badge
+  selects the whole army, holding a button explains it, and ×5 queues five units per tap. Buttons are
+  at least 44 px, the text is larger, and the minimap is smaller in landscape and can be dragged.
+- Desktop: Shift adds to the selection, Ctrl+1 to 4 saves a group and 1 to 4 selects it, `.` finds
+  the next idle villager, `H` goes to the Town Center, and edge scrolling can be turned off. The
+  command that used the letter H now uses N.
+- Campaign heroes now stand out from the troops around them. William Wallace and every
+  other named hero wear their own colour, draw noticeably larger, and carry their own
+  star marker — one on the ground at their feet, one floating above them — plus a pip
+  on the minimap, so the one unit a chapter can be lost with is findable at a glance.
+  Player colours are unchanged, so a hero still shows whose side he is on.
+- **Campaign prologues and epilogues.** Every campaign now opens on an artwork page explaining
+  the situation the chapters are about — for William Wallace, what Edward I had already done to
+  Scotland by 1297 — shown the first time the campaign is opened and re-readable from the chapter
+  list at any time. Finishing the last chapter of a campaign opens its closing page instead of
+  dropping you back on a list of completed chapters.
+- **Chapter aftermath pages.** Winning a campaign chapter now shows what the victory actually
+  changed — historically, not just numerically — before the statistics panel. Where a mission
+  compresses or dramatizes the record, the page says so.
+- **Difficulty ratings.** Every chapter carries a 1–5 rating with a rank name and a line saying
+  what makes it hard. Ratings appear on campaign cards, on every chapter row (including locked
+  ones), and on the briefing. A campaign's own rating is derived from its chapters.
+- **Briefings that introduce the people in them.** Each chapter briefing now opens with what is
+  at stake if it is lost, and lists who you are fighting with and against, so the names in the
+  dialogue mean something the first time they are spoken.
+- Spoken campaign narration: the dialogue banner in campaign chapters is now read aloud, in the
+  English (UK) **Martha** voice where the device has her and the best English voice installed
+  otherwise. Lines are read in phrases with silence held between them rather than at a forced low
+  pitch, which is what made earlier builds sound synthetic, and the narrator and each named
+  character stay apart by ear. The banner waits for the voice to finish the sentence before moving
+  on, and a tap dismisses the line and the voice together. Narration stops with the match —
+  pausing, backgrounding the app, or finishing a chapter silences it.
+- Recorded campaign voice-over. Spoken dialogue plays from audio committed under
+  `apps/web/public/assets/vo/`, so every device hears the same performance instead of whatever
+  voice it happens to have installed. Anything without a recording — dialogue written since the
+  last render, or a device that could not fetch the manifest — is still read by the device's
+  synthesizer, line by line, so nothing goes silent. `npm run vo:render` regenerates the audio on
+  macOS; `npm run vo:render -- --list` reviews the lines anywhere.
+- A **Narration** volume slider and a **Campaign narration** switch in Settings, with a hint
+  naming the Martha voice the campaign is written for. Narration uses the voices already installed
+  on the device — no download is required, and nothing is spoken when the switch is off, the volume
+  is zero, the game is paused or in the background, or the device has no speech support.
+
+### Changed
+
+- The web game can be installed on a computer or tablet from the browser's Install option, with its
+  own window and icon. App icons on Android are smoother.
+- Fields, dirt, sand and snow now meet grass along worn, wandering edges, where whole patches
+  used to end in a ruler-straight line.
+- Soldiers and villagers wear their owner's colour as clothing: tunics, hoods, habits, coats and kilts
+  take the dye, with folds and shadows, in place of a flat ribbon across the chest.
+- Campaign heroes keep natural faces, leather and horses. Their own colour now sits on their mail and
+  cloth and no longer washes over the whole figure.
+- Water moves: ripples and glints drift across rivers, foam washes along the bank and the ground beside
+  it is damp. The ruled dashes that repeated across every river are gone.
+- Zooming follows your fingers and stays where you leave it. The wheel, keys and buttons glide between
+  levels, with a new one between the two widest views.
+- Soldiers, horses and siege engines step in time with the ground they cover, and a unit held up in a
+  crowd stands still instead of marching on the spot.
+- The battlefield no longer looks like one repeated tile. Ground variants are scattered properly
+  instead of repeating every four tiles, meadows shift between lush and sun-bleached, water darkens
+  away from the bank, and tufts, flowers and stones grow in the open country between roads.
+- Units, animals, trees, resources and buildings now cast soft shadows, so they stand on the ground
+  instead of floating over it.
+- The edge of the fog of war is a soft curve instead of a staircase of tiles.
+- You can tell whose everything is. Buildings fly their owner's banner and stand on a kerb in the
+  owner's colour, stone walls carry shields, and every soldier stands on a disc of that colour.
+  Buildings you remember under the fog keep their colours too.
+- Blows land. Infantry and cavalry lunge into their target with a visible cut, siege engines kick
+  back when they shoot, arrows and stones are larger with a trail and a shadow on the ground, and
+  taking a hit warms a building's colours instead of painting it solid red.
+- Damaged buildings smoke, then burn, and collapse in a cloud of dust.
+- Gameplay statistics now go to StoneSiege's own aggregate reporting service instead of Google
+  Analytics. Events use one session-scoped random ID and a separate per-match join ID, with no
+  cookie, account, advertising identifier, or persistent person/device identifier. Turning off
+  **Share anonymous gameplay stats** stops all gameplay analytics requests.
+- Updated the public privacy and store disclosures for the first-party service, its two-year raw
+  event retention, and its Railway/MongoDB Atlas infrastructure. The service stores no IP address.
+- Roads look their age, and behave like roads. A road is now a ribbon of worn earth laid
+  over the ground rather than a row of tile-shaped patches: it has a crown polished pale by
+  traffic, two cart ruts that wander and break, damp shoulders, weeds, and a frayed edge that
+  narrows and widens along its length. Its centre line meanders from tile to tile, turns are
+  drawn as curves, and a road authored as a curve reads as one continuous diagonal instead of
+  a staircase — no more right-angle corners. Roads wider than one tile merge into a single
+  band. Road earth is a step darker than sand, so a road running down to a river no longer
+  merges into the bank. Every other terrain border wanders too: the baked edge fringes follow
+  a noise-broken boundary with scattered outliers instead of a straight three-band ramp, with
+  two variants per pair and edge picked by tile. No more machine-cut terrain edges.
+- River crossings are visible as crossings. A shallows band that spans a channel now draws as
+  a ford — a gravel causeway lying under shin-deep water, with stepping stones standing out of
+  it — so a player following a road to the water can see where the army wades across. Deep
+  water is unchanged, and nothing about movement, pathing, or the minimap changes.
+- Every campaign road is laid on a curve. The Wallace chapters' roads — Lanark's two streets,
+  the Perth road to the Tay ford, the Tyne valley's bridge approaches and the Newcastle relief
+  road, the Falkirk approaches, the Forest roads to the Clyde — now wander to where they are
+  going instead of running in straight legs that meet at right angles. Bridges and causeways
+  keep their authored straight spans, roads still reach every place they reached before, and
+  no tile's passability changes.
+- The historical battlefield map (every generated legendary chapter) has a road that curves
+  from the camp to the ford and on to the objective, instead of straight runs meeting at right
+  angles — and it no longer runs down the middle of the river. The route through the channel is
+  water the whole way, and the road stops at one bank and resumes on the other. Every tile
+  carries exactly the same traffic as before.
+- Every chapter in every campaign now carries story while it is being played, not only an opening
+  and a closing line. The twelve William Wallace chapters gained 57 new spoken beats; the six
+  legendary campaigns gained 72, and their missions are no longer narrated end to end by a single
+  "Chronicle" voice — Henry, Joan, Charles VII, Temüjin, Bohemond, Richard the Lionheart and the
+  rest speak for themselves.
+- Chapter briefings state what is lost if the chapter fails, rather than repeating the line that
+  sets the scene.
+- Battles can be read by ear. Every blow used to play the same steel clash, so a battering ram
+  pounding a Town Center sounded exactly like two swordsmen trading hits, and arrows and boulders
+  landed in silence. Now the sound is the weapon plus what it lands on: a ram booms into a gate
+  and crushes when it catches a body, swords clash on armor but chop into timber, pikes thrust
+  and knock, cavalry sabres carry the weight of the horse, villagers strike with tools and wolves
+  bite. Arrows thud into flesh and thunk into wood, crossbow bolts punch, and mangonel and
+  trebuchet stones crush bodies or shatter masonry. Siege carries further than hand weapons, so a
+  ram working on your walls is audible before it is on screen — and a trebuchet no longer looses
+  its stone with the twang of a bow.
+- Orders now land visibly on the thing you aimed them at, instead of only in the corner toast.
+  Sending a villager to finish an unfinished house pulses that house's outline twice, and the
+  site keeps an amber ring for the whole job — so the walk over no longer looks like a command
+  that was dropped. The same pulse confirms gather, repair, garrison, convert and heal orders;
+  attack orders pulse red. The pulse follows a target only while you can still see it, so
+  ordering an attack on a fleeing enemy never traces its path through the fog. The undo toast
+  names the building too: **Building House** and **Repairing Barracks** instead of a bare
+  *Build* / *Repair*.
+- Soldiers answer a tower together. A man shot while standing with his squad used to charge
+  the tower alone while everyone beside him watched; now whatever struck him pulls in the
+  troops inside their guard circle, and they set off with him instead of trickling in one at a
+  time. Ordering an assault on a building still sends exactly the units you sent — nobody
+  parked nearby gets dragged along.
+
 ### Fixed
 
 - Computer opponents finish the matches they are winning. At every difficulty a bot could march its
@@ -109,158 +257,6 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - Anonymous gameplay counts survive a dropped connection: unsent events wait in memory and go out when
   the device is back online. Nothing new is stored on the device, and turning them off still discards
   everything.
-
-### Changed
-
-- The web game can be installed on a computer or tablet from the browser's Install option, with its
-  own window and icon. App icons on Android are smoother.
-- Fields, dirt, sand and snow now meet grass along worn, wandering edges, where whole patches
-  used to end in a ruler-straight line.
-- Soldiers and villagers wear their owner's colour as clothing: tunics, hoods, habits, coats and kilts
-  take the dye, with folds and shadows, in place of a flat ribbon across the chest.
-- Campaign heroes keep natural faces, leather and horses. Their own colour now sits on their mail and
-  cloth and no longer washes over the whole figure.
-- Water moves: ripples and glints drift across rivers, foam washes along the bank and the ground beside
-  it is damp. The ruled dashes that repeated across every river are gone.
-- Zooming follows your fingers and stays where you leave it. The wheel, keys and buttons glide between
-  levels, with a new one between the two widest views.
-- Soldiers, horses and siege engines step in time with the ground they cover, and a unit held up in a
-  crowd stands still instead of marching on the spot.
-- The battlefield no longer looks like one repeated tile. Ground variants are scattered properly
-  instead of repeating every four tiles, meadows shift between lush and sun-bleached, water darkens
-  away from the bank, and tufts, flowers and stones grow in the open country between roads.
-- Units, animals, trees, resources and buildings now cast soft shadows, so they stand on the ground
-  instead of floating over it.
-- The edge of the fog of war is a soft curve instead of a staircase of tiles.
-- You can tell whose everything is. Buildings fly their owner's banner and stand on a kerb in the
-  owner's colour, stone walls carry shields, and every soldier stands on a disc of that colour.
-  Buildings you remember under the fog keep their colours too.
-- Blows land. Infantry and cavalry lunge into their target with a visible cut, siege engines kick
-  back when they shoot, arrows and stones are larger with a trail and a shadow on the ground, and
-  taking a hit warms a building's colours instead of painting it solid red.
-- Damaged buildings smoke, then burn, and collapse in a cloud of dust.
-
-### Added
-
-- **Thirty-six campaign chapters with their own battlefields.** The Henry V, Hardrada, Joan of Arc,
-  Chinggis Khan, Alexios, and Saladin chapters used to share a handful of maps and armies. Each now
-  has its own ground, starting force, and mid-mission turn drawn from its story. Journeys meet
-  ambushes on the road, field battles end by taking the enemy's ground, and holding a camp needs
-  you to defend it: leaving the game alone no longer wins.
-- **Learn to play.** New players are offered the first Wallace chapter as the main title action.
-  Practice starts on Beginner until the first win, and a finished practice match offers Play again
-  and, after a defeat, an easier opponent.
-- **How to control**, in Help and in the pause menu, lists the touch gestures or the mouse and
-  keyboard controls for the device in use. Two one-time tips point out idle villagers and box
-  selection when they first matter. Help now pauses the match.
-- Touch: a ring and a light vibration show when a hold has registered, holding the soldier badge
-  selects the whole army, holding a button explains it, and ×5 queues five units per tap. Buttons are
-  at least 44 px, the text is larger, and the minimap is smaller in landscape and can be dragged.
-- Desktop: Shift adds to the selection, Ctrl+1 to 4 saves a group and 1 to 4 selects it, `.` finds
-  the next idle villager, `H` goes to the Town Center, and edge scrolling can be turned off. The
-  command that used the letter H now uses N.
-- Campaign heroes now stand out from the troops around them. William Wallace and every
-  other named hero wear their own colour, draw noticeably larger, and carry their own
-  star marker — one on the ground at their feet, one floating above them — plus a pip
-  on the minimap, so the one unit a chapter can be lost with is findable at a glance.
-  Player colours are unchanged, so a hero still shows whose side he is on.
-- **Campaign prologues and epilogues.** Every campaign now opens on an artwork page explaining
-  the situation the chapters are about — for William Wallace, what Edward I had already done to
-  Scotland by 1297 — shown the first time the campaign is opened and re-readable from the chapter
-  list at any time. Finishing the last chapter of a campaign opens its closing page instead of
-  dropping you back on a list of completed chapters.
-- **Chapter aftermath pages.** Winning a campaign chapter now shows what the victory actually
-  changed — historically, not just numerically — before the statistics panel. Where a mission
-  compresses or dramatizes the record, the page says so.
-- **Difficulty ratings.** Every chapter carries a 1–5 rating with a rank name and a line saying
-  what makes it hard. Ratings appear on campaign cards, on every chapter row (including locked
-  ones), and on the briefing. A campaign's own rating is derived from its chapters.
-- **Briefings that introduce the people in them.** Each chapter briefing now opens with what is
-  at stake if it is lost, and lists who you are fighting with and against, so the names in the
-  dialogue mean something the first time they are spoken.
-- Spoken campaign narration: the dialogue banner in campaign chapters is now read aloud, in the
-  English (UK) **Martha** voice where the device has her and the best English voice installed
-  otherwise. Lines are read in phrases with silence held between them rather than at a forced low
-  pitch, which is what made earlier builds sound synthetic, and the narrator and each named
-  character stay apart by ear. The banner waits for the voice to finish the sentence before moving
-  on, and a tap dismisses the line and the voice together. Narration stops with the match —
-  pausing, backgrounding the app, or finishing a chapter silences it.
-- Recorded campaign voice-over. Spoken dialogue plays from audio committed under
-  `apps/web/public/assets/vo/`, so every device hears the same performance instead of whatever
-  voice it happens to have installed. Anything without a recording — dialogue written since the
-  last render, or a device that could not fetch the manifest — is still read by the device's
-  synthesizer, line by line, so nothing goes silent. `npm run vo:render` regenerates the audio on
-  macOS; `npm run vo:render -- --list` reviews the lines anywhere.
-- A **Narration** volume slider and a **Campaign narration** switch in Settings, with a hint
-  naming the Martha voice the campaign is written for. Narration uses the voices already installed
-  on the device — no download is required, and nothing is spoken when the switch is off, the volume
-  is zero, the game is paused or in the background, or the device has no speech support.
-
-### Changed
-
-- Gameplay statistics now go to StoneSiege's own aggregate reporting service instead of Google
-  Analytics. Events use one session-scoped random ID and a separate per-match join ID, with no
-  cookie, account, advertising identifier, or persistent person/device identifier. Turning off
-  **Share anonymous gameplay stats** stops all gameplay analytics requests.
-- Updated the public privacy and store disclosures for the first-party service, its two-year raw
-  event retention, and its Railway/MongoDB Atlas infrastructure. The service stores no IP address.
-- Roads look their age, and behave like roads. A road is now a ribbon of worn earth laid
-  over the ground rather than a row of tile-shaped patches: it has a crown polished pale by
-  traffic, two cart ruts that wander and break, damp shoulders, weeds, and a frayed edge that
-  narrows and widens along its length. Its centre line meanders from tile to tile, turns are
-  drawn as curves, and a road authored as a curve reads as one continuous diagonal instead of
-  a staircase — no more right-angle corners. Roads wider than one tile merge into a single
-  band. Road earth is a step darker than sand, so a road running down to a river no longer
-  merges into the bank. Every other terrain border wanders too: the baked edge fringes follow
-  a noise-broken boundary with scattered outliers instead of a straight three-band ramp, with
-  two variants per pair and edge picked by tile. No more machine-cut terrain edges.
-- River crossings are visible as crossings. A shallows band that spans a channel now draws as
-  a ford — a gravel causeway lying under shin-deep water, with stepping stones standing out of
-  it — so a player following a road to the water can see where the army wades across. Deep
-  water is unchanged, and nothing about movement, pathing, or the minimap changes.
-- Every campaign road is laid on a curve. The Wallace chapters' roads — Lanark's two streets,
-  the Perth road to the Tay ford, the Tyne valley's bridge approaches and the Newcastle relief
-  road, the Falkirk approaches, the Forest roads to the Clyde — now wander to where they are
-  going instead of running in straight legs that meet at right angles. Bridges and causeways
-  keep their authored straight spans, roads still reach every place they reached before, and
-  no tile's passability changes.
-- The historical battlefield map (every generated legendary chapter) has a road that curves
-  from the camp to the ford and on to the objective, instead of straight runs meeting at right
-  angles — and it no longer runs down the middle of the river. The route through the channel is
-  water the whole way, and the road stops at one bank and resumes on the other. Every tile
-  carries exactly the same traffic as before.
-- Every chapter in every campaign now carries story while it is being played, not only an opening
-  and a closing line. The twelve William Wallace chapters gained 57 new spoken beats; the six
-  legendary campaigns gained 72, and their missions are no longer narrated end to end by a single
-  "Chronicle" voice — Henry, Joan, Charles VII, Temüjin, Bohemond, Richard the Lionheart and the
-  rest speak for themselves.
-- Chapter briefings state what is lost if the chapter fails, rather than repeating the line that
-  sets the scene.
-- Battles can be read by ear. Every blow used to play the same steel clash, so a battering ram
-  pounding a Town Center sounded exactly like two swordsmen trading hits, and arrows and boulders
-  landed in silence. Now the sound is the weapon plus what it lands on: a ram booms into a gate
-  and crushes when it catches a body, swords clash on armor but chop into timber, pikes thrust
-  and knock, cavalry sabres carry the weight of the horse, villagers strike with tools and wolves
-  bite. Arrows thud into flesh and thunk into wood, crossbow bolts punch, and mangonel and
-  trebuchet stones crush bodies or shatter masonry. Siege carries further than hand weapons, so a
-  ram working on your walls is audible before it is on screen — and a trebuchet no longer looses
-  its stone with the twang of a bow.
-- Orders now land visibly on the thing you aimed them at, instead of only in the corner toast.
-  Sending a villager to finish an unfinished house pulses that house's outline twice, and the
-  site keeps an amber ring for the whole job — so the walk over no longer looks like a command
-  that was dropped. The same pulse confirms gather, repair, garrison, convert and heal orders;
-  attack orders pulse red. The pulse follows a target only while you can still see it, so
-  ordering an attack on a fleeing enemy never traces its path through the fog. The undo toast
-  names the building too: **Building House** and **Repairing Barracks** instead of a bare
-  *Build* / *Repair*.
-- Soldiers answer a tower together. A man shot while standing with his squad used to charge
-  the tower alone while everyone beside him watched; now whatever struck him pulls in the
-  troops inside their guard circle, and they set off with him instead of trickling in one at a
-  time. Ordering an assault on a building still sends exactly the units you sent — nobody
-  parked nearby gets dragged along.
-
-### Fixed
-
 - Frame rate no longer degrades as your army grows. The renderer used to compare every object on
   the map against every visible soldier each frame, so the game ran smoothly with a scouting
   party and began to stutter at around twenty troops. Per-frame renderer cost on a walked
