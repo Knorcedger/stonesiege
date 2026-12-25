@@ -141,7 +141,43 @@ const chapter = (options: ChapterOptions): ScenarioDef => ({
   startCamera: options.startCamera ?? options.base.startCamera,
 });
 
+/**
+ * Act I forgives one lost fight: Wallace is carried back to `at`, hurt, and only a second
+ * fall ends the chapter. These are the first battles most players ever command.
+ */
+const secondChance = (at: [number, number], reason: string): TriggerDef[] => [
+  {
+    id: 'wallace-wounded', conditions: [{ kind: 'refDestroyed', ref: 'wallace' }], effects: [
+      { kind: 'spawn', entities: [{ def: 'heroWallace', player: 1, x: at[0], y: at[1], ref: 'wallace-2', hp: 120 }] },
+      { kind: 'playSting', sting: 'alert' },
+      {
+        kind: 'message', speaker: 'Narrator',
+        text: 'Wallace is cut down, but his men drag him clear and carry him back. He will live, if he is kept out of the next fight.',
+      },
+      { kind: 'panCamera', x: at[0], y: at[1] },
+    ],
+  },
+  {
+    id: 'defeat', conditions: [
+      { kind: 'triggerFired', triggerId: 'wallace-wounded' },
+      { kind: 'refDestroyed', ref: 'wallace-2' },
+    ], effects: [{ kind: 'playSting', sting: 'defeat' }, { kind: 'defeat', reason }],
+  },
+];
+
+/** Preparation chapters end when nobody is left to prepare: no town centre and no villagers. */
+const campLost = (reason: string): TriggerDef => ({
+  id: 'camp-lost', conditions: [{ kind: 'ownedAtMost', player: 1, defIds: ['townCenter', 'villager'], atMost: 0 }],
+  effects: [{ kind: 'playSting', sting: 'defeat' }, { kind: 'defeat', reason }],
+});
+
 // ------------------------------------------------------------------ Act I
+
+// Walking straight to the ford also settles the clearing on the way.
+const c01Ford = withEffects(trigger(wallace1, 't03-move-2'), [
+  { kind: 'objectiveComplete', id: 'obj-move-1' },
+  ...trigger(wallace1, 't03-move-2').effects,
+]);
 
 const c01Final = withEffects(trigger(wallace1, 't08-vils'), [
   { kind: 'objectiveComplete', id: 'obj-vils' },
@@ -159,7 +195,7 @@ export const wallaceChapter01 = chapter({
   act: 'Act I — The Outlaw',
   date: 'May 1297',
   location: 'Lanarkshire',
-  estimatedMinutes: '8–12 min',
+  estimatedMinutes: '6–10 min',
   image: IMAGE.uprising,
   imageAlt: 'Wallace musters a small band on a misty ridge above Lanark.',
   difficulty: {
@@ -212,9 +248,12 @@ export const wallaceChapter01 = chapter({
       { at: 300, speaker: 'Narrator', text: 'Across Scotland this spring, small bands like this one are doing the same arithmetic: how many men, how much grain, how long before someone informs.' },
       { at: 420, speaker: 'Wallace', text: 'Grain first, roofs second, blades last. A hungry man cannot hold a spear for an hour.' },
     ]),
-    ...['t01-intro', 't02-move-1', 't03-move-2', 't04-gather', 't05-food', 't06-houses', 't07-wood']
-      .map((id) => trigger(wallace1, id)),
+    ...['t01-intro', 't02-move-1'].map((id) => trigger(wallace1, id)),
+    c01Ford,
+    ...['t04-gather', 't05-food', 't06-houses', 't07-wood'].map((id) => trigger(wallace1, id)),
     c01Final,
+    ...secondChance([22, 69], 'Wallace has fallen. The rising of Scotland dies in a Lanarkshire glen.'),
+    campLost('The hidden camp is lost, and there is nobody left to feed a rising.'),
   ],
 });
 
@@ -231,7 +270,7 @@ export const wallaceChapter02 = chapter({
   act: 'Act I — The Outlaw',
   date: 'May 1297',
   location: 'Lanark',
-  estimatedMinutes: '5–8 min',
+  estimatedMinutes: '1–3 min',
   image: IMAGE.uprising,
   imageAlt: 'Wallace and armed countrymen overlook the English-held town of Lanark.',
   difficulty: {
@@ -304,11 +343,7 @@ export const wallaceChapter02 = chapter({
         { kind: 'victory' },
       ],
     },
-    {
-      id: 'defeat', conditions: [{ kind: 'refDestroyed', ref: 'wallace' }], effects: [
-        { kind: 'defeat', reason: 'Wallace has fallen at Lanark.' },
-      ],
-    },
+    ...secondChance([35, 57], 'Wallace has fallen at Lanark.'),
   ],
 });
 
@@ -326,7 +361,7 @@ export const wallaceChapter03 = chapter({
   act: 'Act I — The Outlaw',
   date: 'Summer 1297',
   location: 'The River Tay',
-  estimatedMinutes: '8–12 min',
+  estimatedMinutes: '12–20 min',
   image: IMAGE.uprising,
   imageAlt: 'Scottish rebels gather beneath a cold dawn sky.',
   difficulty: {
@@ -392,6 +427,8 @@ export const wallaceChapter03 = chapter({
         { kind: 'victory' },
       ],
     },
+    ...secondChance([30, 76], 'Wallace has fallen, and the camp on the Tay scatters.'),
+    trigger(wallace2, 't12-defeat-camp'),
   ],
 });
 
@@ -404,7 +441,12 @@ const sconeArmy: ScenarioEntity[] = [
   { def: 'batteringRam', player: 1, x: 41, y: 69 },
 ];
 
-const raidRefs = ['raid-1', 'raid-2', 'raid-3', 'raid-4', 'raid-5', 'raid-6', 'raid-7', 'raid-8'];
+/** Ormesby is already packing: half the men who hold Scone later in the summer, same buildings. */
+const sconeGarrison = wallace2.entities.filter((entity) => entity.player === 2)
+  .filter((entity, index, all) => !['militia', 'archer', 'scout'].includes(entity.def)
+    || all.slice(0, index).filter((earlier) => earlier.def === entity.def).length % 2 === 0);
+
+const raidRefs = ['raid-1', 'raid-2', 'raid-3', 'raid-4', 'raid-5', 'raid-6'];
 
 export const wallaceChapter04 = chapter({
   base: wallace2,
@@ -414,7 +456,7 @@ export const wallaceChapter04 = chapter({
   act: 'Act I — The Outlaw',
   date: 'June 1297',
   location: 'Scone',
-  estimatedMinutes: '8–12 min',
+  estimatedMinutes: '2–5 min',
   image: IMAGE.uprising,
   imageAlt: 'Wallace leads armed Scots toward an English-held burgh.',
   difficulty: {
@@ -460,7 +502,7 @@ export const wallaceChapter04 = chapter({
     'The ford tower covers the direct road. Bring it down or move quickly past its range.',
   ],
   players: playersWith(wallace2, { age: 'feudal', resources: { food: 300, wood: 200, gold: 150 } }),
-  entities: [...wallace2.entities.filter((entity) => entity.player === 2), ...sconeArmy],
+  entities: [...sconeGarrison, ...sconeArmy],
   startCamera: { x: 38, y: 67 },
   triggers: [
     ...beats('c04', [
@@ -480,12 +522,12 @@ export const wallaceChapter04 = chapter({
     {
       id: 'raid', conditions: [{ kind: 'timerSeconds', seconds: 25 }], effects: [
         { kind: 'spawn', entities: [
-          ...units('militia', 2, [[56, 43], [57, 43], [58, 43], [56, 44]])
+          ...units('militia', 2, [[56, 43], [57, 43], [58, 43]])
             .map((entity, index) => ({ ...entity, ref: raidRefs[index] })),
-          ...units('archer', 2, [[57, 44], [58, 44]])
-            .map((entity, index) => ({ ...entity, ref: raidRefs[index + 4] })),
+          ...units('archer', 2, [[57, 44]])
+            .map((entity, index) => ({ ...entity, ref: raidRefs[index + 3] })),
           ...units('scout', 2, [[55, 43], [55, 44]])
-            .map((entity, index) => ({ ...entity, ref: raidRefs[index + 6] })),
+            .map((entity, index) => ({ ...entity, ref: raidRefs[index + 4] })),
         ] },
         { kind: 'aiAttackNow', player: 2, targetArea: { x: 30, y: 62, w: 18, h: 18 } },
         { kind: 'playSting', sting: 'alert' },
@@ -509,11 +551,7 @@ export const wallaceChapter04 = chapter({
         { kind: 'victory' },
       ],
     },
-    {
-      id: 'defeat', conditions: [{ kind: 'refDestroyed', ref: 'wallace' }], effects: [
-        { kind: 'defeat', reason: 'Wallace has fallen at Scone.' },
-      ],
-    },
+    ...secondChance([37, 72], 'Wallace has fallen at Scone.'),
   ],
 });
 
@@ -527,7 +565,7 @@ export const wallaceChapter05 = chapter({
   act: 'Act II — The Great Victory',
   date: 'September 1297',
   location: 'Abbey Craig, Stirling',
-  estimatedMinutes: '6–10 min',
+  estimatedMinutes: '1–3 min',
   image: IMAGE.stirling,
   imageAlt: 'Wallace and Moray watch the narrow bridge at Stirling.',
   difficulty: {
@@ -593,6 +631,7 @@ export const wallaceChapter05 = chapter({
       ],
     },
     trigger(wallace3, 't13-defeat-wallace'),
+    trigger(wallace3, 't14-defeat-camp'),
   ],
 });
 
@@ -609,7 +648,7 @@ export const wallaceChapter06 = chapter({
   act: 'Act II — The Great Victory',
   date: '11 September 1297',
   location: 'The River Forth',
-  estimatedMinutes: '10–15 min',
+  estimatedMinutes: '5–10 min',
   image: IMAGE.stirling,
   imageAlt: 'English cavalry crosses the narrow Stirling Bridge toward Scottish spears.',
   difficulty: {
@@ -715,7 +754,7 @@ export const wallaceChapter07 = chapter({
   act: 'Act III — Guardian of Scotland',
   date: 'Winter 1297',
   location: 'Northumberland',
-  estimatedMinutes: '10–15 min',
+  estimatedMinutes: '20–40 min',
   image: IMAGE.guardian,
   imageAlt: 'Wallace’s raiders carry grain from a burning supply store through snow.',
   difficulty: {
@@ -784,6 +823,7 @@ export const wallaceChapter07 = chapter({
       ],
     },
     trigger(wallace4, 't11-defeat-wallace'),
+    trigger(wallace4, 't12-defeat-camp'),
   ],
 });
 
@@ -802,7 +842,7 @@ export const wallaceChapter08 = chapter({
   act: 'Act III — Guardian of Scotland',
   date: 'Winter 1297–1298',
   location: 'Corbridge and Hexham',
-  estimatedMinutes: '10–15 min',
+  estimatedMinutes: '4–8 min',
   image: IMAGE.guardian,
   imageAlt: 'Wallace rides past captured wagons while a priory remains untouched.',
   difficulty: {
@@ -889,7 +929,7 @@ export const wallaceChapter09 = chapter({
   act: 'Act IV — The Broken Field',
   date: '22 July 1298',
   location: 'Falkirk',
-  estimatedMinutes: '6–10 min',
+  estimatedMinutes: '1–5 min',
   image: IMAGE.falkirk,
   imageAlt: 'Wallace and Graham inspect Scottish spear formations before Falkirk.',
   difficulty: {
@@ -951,6 +991,7 @@ export const wallaceChapter09 = chapter({
       ],
     },
     trigger(wallace5, 't14-defeat-wallace'),
+    campLost('The camp behind the schiltrons is lost, and the army has nothing left to stand on.'),
   ],
 });
 
@@ -968,7 +1009,7 @@ export const wallaceChapter10 = chapter({
   act: 'Act IV — The Broken Field',
   date: '22 July 1298',
   location: 'Falkirk',
-  estimatedMinutes: '10–15 min',
+  estimatedMinutes: '5–9 min',
   image: IMAGE.falkirk,
   imageAlt: 'Scottish schiltrons face Edward’s vast host beneath a dark sky.',
   difficulty: {
@@ -1072,7 +1113,7 @@ export const wallaceChapter11 = chapter({
   act: 'Act V — The Unbroken',
   date: '1303–1304',
   location: 'The Forest of Selkirk',
-  estimatedMinutes: '12–18 min',
+  estimatedMinutes: '15–25 min',
   image: IMAGE.unbroken,
   imageAlt: 'An older Wallace plans with outlawed veterans in a rain-soaked forest camp.',
   difficulty: {
@@ -1140,6 +1181,7 @@ export const wallaceChapter11 = chapter({
       ],
     },
     trigger(wallace6, 't14-defeat-wallace'),
+    trigger(wallace6, 't15-defeat-camp'),
   ],
 });
 
@@ -1163,7 +1205,7 @@ export const wallaceChapter12 = chapter({
   act: 'Act V — The Unbroken',
   date: '1304–1305',
   location: 'Earnside and Robroyston',
-  estimatedMinutes: '8–12 min',
+  estimatedMinutes: '2–6 min',
   image: IMAGE.unbroken,
   imageAlt: 'Wallace’s hunted veterans watch English patrols below a red-stone castle.',
   difficulty: {

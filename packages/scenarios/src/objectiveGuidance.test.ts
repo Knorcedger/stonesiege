@@ -52,13 +52,13 @@ describe('objective guidance derivation', () => {
 
     expect(scenarioIds).toHaveLength(48);
     expect(new Set(scenarioIds)).toHaveLength(48);
-    expect(guides).toHaveLength(68);
+    expect(guides).toHaveLength(99);
     expect(guides.filter((guide) => guide.triggerId === undefined)).toEqual([]);
     expect(guides.filter((guide) => guide.goals.length === 0)).toEqual([]);
-    expect(guides.filter(isSpatial)).toHaveLength(48);
+    expect(guides.filter(isSpatial)).toHaveLength(79);
   });
 
-  it('evaluates all 48 spatial guides to in-bounds authored map targets', () => {
+  it('evaluates all 79 spatial guides to in-bounds authored map targets', () => {
     const scenarioIds = Object.values(campaigns).flatMap((campaign) => campaign.scenarioIds);
     const targets = scenarioIds.flatMap((scenarioId) => {
       const scenario = scenariosById[scenarioId];
@@ -75,7 +75,7 @@ describe('objective guidance derivation', () => {
       });
     });
 
-    expect(targets).toHaveLength(48);
+    expect(targets).toHaveLength(79);
   });
 
   it('uses the first completing trigger when an objective has alternate paths', () => {
@@ -93,7 +93,7 @@ describe('objective guidance derivation', () => {
         }
       }
     }
-    expect(alternates).toHaveLength(1);
+    expect(alternates).toHaveLength(4);
   });
 
   it('evaluates countable stockpile and building progress with player-facing labels', () => {

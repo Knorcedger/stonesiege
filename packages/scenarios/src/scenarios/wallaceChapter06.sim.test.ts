@@ -175,6 +175,9 @@ describe('wallace-06 — Stirling Bridge closes from deployment to victory', () 
     while (!runtime.isEnded && state.tick < 50000) step();
 
     expect(outcome).toEqual({ victory: 1, defeat: 0 });
+    const [low, high] = wallaceChapter06.chapter!.estimatedMinutes.match(/\d+/g)!.map(Number);
+    expect(state.tick / 1200).toBeGreaterThanOrEqual(low);
+    expect(state.tick / 1200).toBeLessThanOrEqual(high);
     expect(runtime.objectiveState('obj-hold-camp')).toBe('complete');
     expect(runtime.objectiveState('obj-trap')).toBe('complete');
     expect(runtime.objectiveState('obj-cressingham')).toBe('complete');

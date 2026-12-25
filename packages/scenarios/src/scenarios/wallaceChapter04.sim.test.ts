@@ -133,6 +133,9 @@ describe('wallace-04 — the staged assault on Scone is winnable', () => {
     until('Ormesby’s hall to fall', () => runtime.isEnded, 18000);
 
     expect(outcome).toEqual({ victory: 1, defeat: 0 });
+    const [low, high] = wallaceChapter04.chapter!.estimatedMinutes.match(/\d+/g)!.map(Number);
+    expect(state.tick / 1200).toBeGreaterThanOrEqual(low);
+    expect(state.tick / 1200).toBeLessThanOrEqual(high);
     expect(runtime.objectiveState('obj-hold')).toBe('complete');
     expect(runtime.objectiveState('obj-ormesby')).toBe('complete');
     expect(ops.getEntityByRef('wallace')).not.toBeNull();
