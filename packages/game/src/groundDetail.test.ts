@@ -3,7 +3,7 @@ import type { GameMap, TerrainId } from '@bf/sim/types';
 import {
   SHADOW_REACH, SHADOW_SQUASH, castShadowTransform, detailAt, groundTint, shoreDistance, surfaceVariant, wornGround,
 } from './groundDetail';
-import { FOG_RES, smoothFog } from './fog';
+import { FOG_RES, padEdges, smoothFog } from './fog';
 
 function mapWith(size: number, at: (x: number, y: number) => TerrainId): GameMap {
   const terrainIds: TerrainId[] = [];
@@ -121,5 +121,17 @@ describe('wornGround', () => {
       const x = i % SIZE;
       if (id >= 2 || (x >= 16 && x < 22)) expect(drawn.terrain[i], `tile ${i}`).toBe(id);
     });
+  });
+});
+
+describe('padEdges', () => {
+  it('continues the fog past the map edge so no terrain rim shows', () => {
+    const grid = new Float32Array([1, 2, 3, 4]);
+    expect(Array.from(padEdges(grid, 2, 2, 1))).toEqual([
+      1, 1, 2, 2,
+      1, 1, 2, 2,
+      3, 3, 4, 4,
+      3, 3, 4, 4,
+    ]);
   });
 });

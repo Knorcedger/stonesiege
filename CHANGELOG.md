@@ -6,6 +6,7 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Unexplored land and the void beyond the map look the same, without a green line along the border.
 - Clicking a unit on its body or head selects that unit, not the building behind it.
 - The arrow to an off-screen objective stands beside the selection and objectives panels, never on or
   under them.

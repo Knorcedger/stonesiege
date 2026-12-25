@@ -66,6 +66,21 @@ export function smoothFog(alpha: Uint8Array, width: number, height: number): Flo
   return a;
 }
 
+/** Tiles the drawn fog reaches past the map, covering the terrain's antialiased rim. */
+const FOG_MARGIN_TILES = 1;
+
+/** Surround a grid with `pad` cells that repeat its nearest edge value. */
+export function padEdges(src: Float32Array, w: number, h: number, pad: number): Float32Array {
+  const outW = w + pad * 2;
+  const outH = h + pad * 2;
+  const out = new Float32Array(outW * outH);
+  for (let y = 0; y < outH; y++) {
+    const row = Math.min(h - 1, Math.max(0, y - pad)) * w;
+    for (let x = 0; x < outW; x++) out[y * outW + x] = src[row + Math.min(w - 1, Math.max(0, x - pad))];
+  }
+  return out;
+}
+
 export class FogLayer {
   readonly sprite: Sprite;
   private canvas: HTMLCanvasElement;
@@ -91,8 +106,8 @@ export class FogLayer {
 
     this.alpha = new Uint8Array(map.width * map.height).fill(255);
     this.softCanvas = document.createElement('canvas');
-    this.softCanvas.width = map.width * FOG_RES;
-    this.softCanvas.height = map.height * FOG_RES;
+    this.softCanvas.width = (map.width + FOG_MARGIN_TILES * 2) * FOG_RES;
+    this.softCanvas.height = (map.height + FOG_MARGIN_TILES * 2) * FOG_RES;
     this.softCtx = this.softCanvas.getContext('2d')!;
     this.softImage = this.softCtx.createImageData(this.softCanvas.width, this.softCanvas.height);
     this.drawSoft();
@@ -102,7 +117,8 @@ export class FogLayer {
     this.sprite = new Sprite(this.texture);
     // tile-space -> world px: (tx,ty) -> ((tx-ty)*32, (tx+ty)*16)
     this.sprite.setFromMatrix(new Matrix(
-      HALF_W / FOG_RES, HALF_H / FOG_RES, -HALF_W / FOG_RES, HALF_H / FOG_RES, 0, 0,
+      HALF_W / FOG_RES, HALF_H / FOG_RES, -HALF_W / FOG_RES, HALF_H / FOG_RES,
+      0, -FOG_MARGIN_TILES * 2 * HALF_H,
     ));
   }
 
@@ -112,7 +128,11 @@ export class FogLayer {
   }
 
   private drawSoft(): void {
-    const soft = smoothFog(this.alpha, this.canvas.width, this.canvas.height);
+    const { width, height } = this.canvas;
+    const soft = padEdges(
+      smoothFog(this.alpha, width, height),
+      width * FOG_RES, height * FOG_RES, FOG_MARGIN_TILES * FOG_RES,
+    );
     const data = this.softImage.data;
     for (let i = 0; i < soft.length; i++) data[i * 4 + 3] = Math.round(soft[i]);
     this.softCtx.putImageData(this.softImage, 0, 0);
