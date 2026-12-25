@@ -25,6 +25,9 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   loads and the record is rebuilt.
 - The minimap no longer rebuilds what you know about every tree and mine several times a second, which
   wasted battery on phones. Forests now have their own colour on it.
+- Anonymous gameplay counts survive a dropped connection: unsent events wait in memory and go out when
+  the device is back online. Nothing new is stored on the device, and turning them off still discards
+  everything.
 
 ### Changed
 
