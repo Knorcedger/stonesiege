@@ -3,12 +3,13 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  autoOpenObjectives, objectiveDisplayState, objectiveListFits, objectiveListMaxHeightPx,
+  autoOpenObjectives, objectiveDisplayState, objectiveListFits,
+  objectiveListMaxHeightPx, objectiveListRows,
   objectiveMarkerPlacement, objectiveProgressDue, objectiveMarkerPointerEvents,
   objectiveGoalText, objectivePanelPointerEvents, objectiveProgressSummary, objectiveRows,
   objectiveSequencePosition, ObjectivesModel,
   OBJECTIVE_LIST_GAP_PX, OBJECTIVE_LIST_MIN_PX,
-  RESOLVED_COLLAPSE_MIN, resolvedSummaryLabel, resolvedSummaryMark,
+  RESOLVED_COLLAPSE_MIN, resolvedSummaryLabel, resolvedSummaryMark, type ObjectiveItem,
 } from './objectives';
 import { HUD_NARROW_MAX_PX } from './layout';
 
@@ -291,6 +292,27 @@ describe('objectiveRows', () => {
  * card by construction — unreadable on exactly the phone widths where the card
  * is tallest relative to the screen. The cap is the free space, measured.
  */
+describe('objectiveListRows', () => {
+  const listed = (states: ObjectiveItem['state'][]) => {
+    const items = states.map((state, i) => ({ id: `o${i}`, text: `goal ${i}`, state }));
+    const current = items.find((item) => item.state === 'open')?.id;
+    return objectiveListRows(objectiveRows(items, current, new Set()))
+      .map((row) => (row.kind === 'resolved' ? 'history' : row.objective.id));
+  };
+
+  it('has nothing to open while the head already says it all', () => {
+    expect(listed([])).toEqual([]);
+    expect(listed(['open'])).toEqual([]);
+  });
+
+  it('lists history and further goals, never the goal in the head', () => {
+    expect(listed(['open', 'open'])).toEqual(['o1']);
+    expect(listed(['complete', 'open'])).toEqual(['o0']);
+    expect(listed(['complete', 'complete', 'open', 'open'])).toEqual(['history', 'o3']);
+    expect(listed(['complete'])).toEqual(['o0']);
+  });
+});
+
 describe('objectiveListMaxHeightPx', () => {
   it('stops the list above the command cluster', () => {
     // Landscape phone, villager selected: head ends at 110, card top at 250.

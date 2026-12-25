@@ -213,6 +213,15 @@ export function objectiveRows(
   return rows;
 }
 
+/**
+ * The rows the open list shows. The head already carries the current goal, its
+ * progress and its map button, so repeating it here is the same card twice — on
+ * a landscape phone, over the battlefield. Empty means there is no list to open.
+ */
+export function objectiveListRows(rows: readonly ObjectiveRow[]): ObjectiveRow[] {
+  return rows.filter((row) => row.kind === 'resolved' || row.display !== 'current');
+}
+
 export function resolvedSummaryLabel(completed: number, failed: number): string {
   const parts: string[] = [];
   if (completed > 0) parts.push(`${completed} completed`);
@@ -361,7 +370,7 @@ const OBJ_CSS = `
   background:linear-gradient(rgba(44,31,18,0.94), rgba(26,18,8,0.94));
   border:1px solid #64492B; border-radius:4px; box-shadow:0 0 0 1px #1A1208; }
 .bf-objectives.open .bf-obj-list { display:block; }
-/* Open, but with less clear space than one readable list: the head already
+/* Open, but with nothing to add or less clear space than one readable list: the head already
    carries the current goal and its progress, so drop the list rather than
    stack it on the command card. Room returning re-opens it — the player's
    intent is kept in the panel's open flag, not in the DOM. */
@@ -370,8 +379,6 @@ const OBJ_CSS = `
   padding:5px 3px; font-size:13px; line-height:1.25; color:#EFDDB5; border-left:2px solid transparent; }
 .bf-obj-item + .bf-obj-item { border-top:1px solid rgba(100,73,43,0.45); }
 .bf-obj-item .bf-obj-mark { width:14px; text-align:center; font-size:12px; }
-.bf-obj-item.current { border-left-color:#E6C04A; background:rgba(230,192,74,0.1); }
-.bf-obj-item.current .bf-obj-mark { color:#E6C04A; }
 .bf-obj-item.upcoming { color:#B99A6B; }
 .bf-obj-item.upcoming .bf-obj-mark { color:#806A48; }
 .bf-obj-item.complete { color:#8f8268; text-decoration:line-through; }
@@ -553,7 +560,10 @@ export class ObjectivesPanel {
 
   private notify(id: string): void {
     this.flashIds.add(id);
-    if (this.open) return;
+    if (!this.open) this.flashHead();
+  }
+
+  private flashHead(): void {
     this.headEl.classList.remove('flash');
     void this.headEl.offsetWidth;
     this.headEl.classList.add('flash');
@@ -639,7 +649,9 @@ export class ObjectivesPanel {
     this.headFocusEl.classList.toggle('show', this.currentTarget !== undefined);
 
     this.listEl.replaceChildren();
-    for (const row of objectiveRows(items, current?.id, this.expandedRuns)) {
+    // The current goal lives in the head, flash included.
+    if (this.open && current && this.flashIds.has(current.id)) this.flashHead();
+    for (const row of objectiveListRows(objectiveRows(items, current?.id, this.expandedRuns))) {
       this.listEl.appendChild(row.kind === 'resolved'
         ? this.buildResolvedRow(row)
         : this.buildObjectiveRow(row.objective, row.display, row.folded));
@@ -735,7 +747,7 @@ export class ObjectivesPanel {
       rootRect.height,
     );
     const maxHeight = objectiveListMaxHeightPx(headBottom, clusterTop, rootRect.height);
-    const fits = objectiveListFits(maxHeight);
+    const fits = this.listEl.childElementCount > 0 && objectiveListFits(maxHeight);
     this.listEl.style.maxHeight = `${maxHeight}px`;
     this.el.classList.toggle('cramped', !fits);
     this.el.style.pointerEvents = objectivePanelPointerEvents(headBottom, clusterTop);
