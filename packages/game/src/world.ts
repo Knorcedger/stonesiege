@@ -482,7 +482,6 @@ export class WorldLayer {
   private fadePass = 0;
   private fadeOccluderRect: WorldRect = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Sim tick the resource memory was last refreshed for (-1 = never). */
-  private resourceMemoryTick = -1;
   private readonly seenScratch = new Set<EntityId>();
   /** Views of the units drawn this frame — the fade pass reads nothing else. */
   private readonly visibleUnitsScratch: EntityView[] = [];
@@ -844,9 +843,7 @@ export class WorldLayer {
    * once per tick and reuse the result.
    */
   private syncResourceMemory(state: GameState): void {
-    if (state.tick === this.resourceMemoryTick) return;
-    this.resourceMemoryTick = state.tick;
-    this.resourceMemory.refresh(state);
+    this.resourceMemory.sync(state);
   }
 
   private tileVis(vis: Uint8Array | null, state: GameState, tx: number, ty: number): number {

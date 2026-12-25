@@ -140,7 +140,21 @@ export class PlayerResourceMemory {
    */
   private readonly projections = new Map<EntityId, { from: RememberedResource; entity: Entity }>();
 
+  /** Sim tick the last sync() refreshed for (-1 = never). */
+  private lastSyncTick = -1;
+
   constructor(readonly player: PlayerId) {}
+
+  /**
+   * refresh(), at most once per sim tick. Its inputs only change when the sim
+   * advances and the world layer and minimap share one instance, so the guard
+   * lives here, where no caller can bypass it.
+   */
+  sync(state: GameState): void {
+    if (state.tick === this.lastSyncTick) return;
+    this.lastSyncTick = state.tick;
+    this.refresh(state);
+  }
 
   private projectionFor(resource: RememberedResource): Entity {
     const cached = this.projections.get(resource.id);

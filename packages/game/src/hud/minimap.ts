@@ -12,7 +12,7 @@ import { PlayerResourceMemory } from '../resourceMemory';
 
 const SIZE = 168;
 const TERRAIN_MINI_COLORS: Record<string, string> = {
-  grass: '#527033', dirt: '#6B4E2E', sand: '#A8854F', water: '#1D4763',
+  grass: '#527033', forest: '#3B5A2A', dirt: '#6B4E2E', sand: '#A8854F', water: '#1D4763',
   shallows: '#2C6283', road: '#A8854F', farmland: '#5E4A2C', snow: '#B9B9C4', cliff: '#3E4654',
 };
 const RES_COLORS: Record<string, string> = {
@@ -148,7 +148,7 @@ export class Minimap {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     // entities
-    this.resourceMemory.refresh(state);
+    this.resourceMemory.sync(state);
     const vis = state.players[this.humanPlayer]?.visibility;
     for (const live of state.entities.values()) {
       const e = this.resourceMemory.entityFor(state, live);

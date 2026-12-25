@@ -23,6 +23,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   the units and buildings that are in it.
 - A saved match no longer disappears when only its record of last-seen resources is damaged. The match
   loads and the record is rebuilt.
+- The minimap no longer rebuilds what you know about every tree and mine several times a second, which
+  wasted battery on phones. Forests now have their own colour on it.
 
 ### Changed
 
