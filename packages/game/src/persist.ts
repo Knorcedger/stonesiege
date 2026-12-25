@@ -136,10 +136,10 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
       && (typeof s.analyticsMatchId !== 'string'
         || !ANALYTICS_ID_PATTERN.test(s.analyticsMatchId))) return null;
     if (s.tallies !== undefined && !isMatchTallies(s.tallies)) return null;
-    const resourceMemory = s.resourceMemory === undefined
-      ? undefined : canonicalResourceMemorySnapshot(s.resourceMemory);
-    if (s.resourceMemory !== undefined && resourceMemory === null) return null;
-    const validResourceMemory = resourceMemory ?? undefined;
+    // Last-seen resources are a display aid the game can rebuild, so a damaged
+    // copy is dropped on its own instead of taking the whole match with it.
+    const resourceMemory = (s.resourceMemory === undefined
+      ? null : canonicalResourceMemorySnapshot(s.resourceMemory)) ?? undefined;
     if (s.mode === 'practice') {
       const cfg = s.config;
       if (!cfg || typeof cfg.seed !== 'number' || !Array.isArray(cfg.players)) return null;
@@ -164,7 +164,7 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
         ...s,
         version: SNAPSHOT_VERSION,
         setup: { ...setup, opponents },
-        ...(validResourceMemory === undefined ? {} : { resourceMemory: validResourceMemory }),
+        resourceMemory,
       };
     }
     if (s.mode === 'scenario') {
@@ -178,7 +178,7 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
       return {
         ...s,
         version: SNAPSHOT_VERSION,
-        ...(validResourceMemory === undefined ? {} : { resourceMemory: validResourceMemory }),
+        resourceMemory,
       };
     }
     return null;

@@ -21,6 +21,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - Moving the view across a large map no longer stutters or keeps piling up memory. The ground is
   prepared a little at a time, just ahead of the camera, and a match now loads only the artwork of
   the units and buildings that are in it.
+- A saved match no longer disappears when only its record of last-seen resources is damaged. The match
+  loads and the record is rebuilt.
 
 ### Changed
 

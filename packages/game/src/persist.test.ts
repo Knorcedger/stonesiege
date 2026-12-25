@@ -152,6 +152,16 @@ describe('decodeSnapshot (defensive intake)', () => {
     expect(decodeSnapshot(encodeSnapshot(withTallies))).toEqual(withTallies);
   });
 
+  it('keeps the match when only its last-seen resources are damaged', () => {
+    for (const snapshot of [valid(), validScenario()]) {
+      for (const bad of [null, 'junk', { version: 99 }, { entries: [{ id: 'x' }] }]) {
+        const restored = decodeSnapshot(JSON.stringify({ ...snapshot, resourceMemory: bad }));
+        expect(restored).toEqual(snapshot);
+        expect(restored!.resourceMemory).toBeUndefined();
+      }
+    }
+  });
+
   it('migrates version-2 Hard saves to the equivalent new Medium AI', () => {
     const legacy = {
       ...valid(), version: 2,
