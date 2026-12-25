@@ -219,6 +219,9 @@ export class GameAssets {
   /** Requested player variants are packed lazily instead of cloning every 2x sheet per player. */
   private colorCache = new Map<string, Texture>();
   private colorPages = new Map<string, ColorPage[]>();
+  /** Colour pages painted since the last upload. */
+  private stalePages = new Set<ColorPage>();
+  private scratch: CanvasRenderingContext2D | null = null;
   matchColors: number[] = [];
 
   async load(options: AssetLoadOptions = {}): Promise<void> {
@@ -353,10 +356,7 @@ export class GameAssets {
     const fd = atlas?.frameData.get(phys);
     if (atlas && !atlas.missing && atlas.image && fd) {
       const { x, y, w, h } = fd.frame;
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d')!;
+      const ctx = this.scratchContext(w, h);
       ctx.drawImage(atlas.image, x, y, w, h, 0, 0, w, h);
       const data = ctx.getImageData(0, 0, w, h).data;
       scan: for (let row = 0; row < h; row++) {
@@ -448,10 +448,7 @@ export class GameAssets {
     if (!fd || !plain || !atlas.image || !atlas.maskPalette) return plain;
 
     const { x, y, w, h } = fd.frame;
-    const scratch = document.createElement('canvas');
-    scratch.width = w;
-    scratch.height = h;
-    const scratchCtx = scratch.getContext('2d')!;
+    const scratchCtx = this.scratchContext(w, h);
     scratchCtx.drawImage(atlas.image, x, y, w, h, 0, 0, w, h);
     const pixels = scratchCtx.getImageData(0, 0, w, h);
 
@@ -479,6 +476,22 @@ export class GameAssets {
     });
     this.colorCache.set(key, texture);
     return texture;
+  }
+
+  /** Upload the colour pages painted since the last call. Call right before rendering. */
+  flushColorPages(): void {
+    for (const page of this.stalePages) page.source.update();
+    this.stalePages.clear();
+  }
+
+  /** One reusable canvas, cleared to at least `w` x `h`, for reading frame pixels back. */
+  private scratchContext(w: number, h: number): CanvasRenderingContext2D {
+    this.scratch ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const { canvas } = this.scratch;
+    if (canvas.width < w) canvas.width = w;
+    if (canvas.height < h) canvas.height = h;
+    this.scratch.clearRect(0, 0, canvas.width, canvas.height);
+    return this.scratch;
   }
 
   private placeColorFrame(
@@ -509,7 +522,9 @@ export class GameAssets {
     const x = page.cursorX;
     const y = page.cursorY;
     page.ctx.putImageData(pixels, x, y);
-    page.source.update();
+    // Uploading a page is the costly part, so frames painted together share one.
+    if (this.stalePages.size === 0) queueMicrotask(() => this.flushColorPages());
+    this.stalePages.add(page);
     page.cursorX += pixels.width + COLOR_PAGE_PAD;
     page.shelfH = Math.max(page.shelfH, pixels.height);
     return { page, x, y };

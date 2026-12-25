@@ -1447,6 +1447,7 @@ async function bootGame(
     world.update(st, alpha, st.tick + alpha, worldView);
     fx.update(st, st.tick + alpha, worldView);
     if (placement) refreshGhost();
+    assets.flushColorPages();
     hud.update();
     refreshObjectiveProgress(st.tick);
     objectivesPanel?.update();

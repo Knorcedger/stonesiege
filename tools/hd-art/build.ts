@@ -1659,6 +1659,37 @@ function splitByArea(frames: FrameDef[]): [FrameDef[], FrameDef[]] {
   return [left, right];
 }
 
+/** `unit/archer`, `bld/castle`: everything the game shows together. */
+function subjectOf(name: string): string {
+  return name.split('/').slice(0, 2).join('/');
+}
+
+/**
+ * Halve a group between subjects, so each sheet holds whole units and a match
+ * decodes only the sheets of what is on the field. One subject splits by area.
+ */
+function splitBySubject(frames: FrameDef[]): [FrameDef[], FrameDef[]] {
+  const areas = new Map<string, number>();
+  for (const { name, raster } of frames) {
+    areas.set(subjectOf(name), (areas.get(subjectOf(name)) ?? 0) + raster.width * raster.height);
+  }
+  if (areas.size === 1) return splitByArea(frames);
+  const subjects = [...areas.keys()].sort();
+  const half = [...areas.values()].reduce((sum, area) => sum + area, 0) / 2;
+  const first = new Set<string>();
+  let area = 0;
+  for (const subject of subjects.slice(0, -1)) {
+    const next = area + areas.get(subject)!;
+    if (first.size > 0 && Math.abs(next - half) > Math.abs(area - half)) break;
+    first.add(subject);
+    area = next;
+  }
+  return [
+    frames.filter((frame) => first.has(subjectOf(frame.name))),
+    frames.filter((frame) => !first.has(subjectOf(frame.name))),
+  ];
+}
+
 /** Recursively split only when the deterministic shelf pack exceeds 2048px. */
 function atlasGroups(frames: FrameDef[]): FrameDef[][] {
   try {
@@ -1666,7 +1697,7 @@ function atlasGroups(frames: FrameDef[]): FrameDef[][] {
     return [frames];
   } catch (error) {
     if (frames.length <= 1 || !String(error).includes('exceeds 2048')) throw error;
-    const [left, right] = splitByArea(frames);
+    const [left, right] = splitBySubject(frames);
     return [...atlasGroups(left), ...atlasGroups(right)];
   }
 }

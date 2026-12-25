@@ -17,7 +17,14 @@ import type { GameAssets } from './assets';
 import { createGroundTint, detailAt, paintDetail, surfaceVariant, tileHash } from './groundDetail';
 
 export const CHUNK_TILES = 16;
-const MAX_BAKED_CHUNKS = 30;
+/** Bake resolution: HD ground keeps its detail at close zoom. */
+const CHUNK_RESOLUTION = 2;
+/** Ground kept in graphics memory. Chunks in view are always kept, whatever they cost. */
+export const MAX_BAKED_BYTES = 96 * 1024 * 1024;
+/** Chunks baked per frame once the first view is up, so a fast pan never stalls a frame. */
+export const BAKES_PER_FRAME = 2;
+/** World px around the view baked ahead of the camera, so panning finds ground ready. */
+const PREFETCH_MARGIN = 256;
 
 /**
  * Terrain priority (high bleeds over low) — ART_BIBLE §3.2 order, extended with
@@ -315,43 +322,79 @@ export class TerrainLayer {
     }
   }
 
-  /** Ensure chunks intersecting the world-view rect exist/are fresh; cull + evict others. */
+  /**
+   * Keep the ground in view baked and fresh. The first view bakes at once; after
+   * that a few chunks bake per frame, nearest the middle of the view first, and
+   * spare frames bake just beyond its edge.
+   */
   update(view: { x0: number; y0: number; x1: number; y1: number }): void {
     this.frame++;
+    const wanted: { cx: number; cy: number; visible: boolean; distance: number }[] = [];
+    const midX = (view.x0 + view.x1) / 2;
+    const midY = (view.y0 + view.y1) / 2;
     for (let cy = 0; cy < this.chunksY; cy++) {
       for (let cx = 0; cx < this.chunksX; cx++) {
         const b = this.chunkBounds(cx, cy);
-        const visible = b.x1 >= view.x0 && b.x0 <= view.x1 && b.y1 >= view.y0 && b.y0 <= view.y1;
+        const within = (margin: number): boolean =>
+          b.x1 >= view.x0 - margin && b.x0 <= view.x1 + margin
+          && b.y1 >= view.y0 - margin && b.y0 <= view.y1 + margin;
+        const visible = within(0);
         const key = chunkKey(cx, cy);
-        let chunk = this.chunks.get(key);
-        if (visible) {
-          if (!chunk) {
-            chunk = this.createChunk(cx, cy);
-            this.chunks.set(key, chunk);
-            this.bakeChunk(chunk);
-          } else if (this.dirty.has(key)) {
-            this.bakeChunk(chunk);
-          }
-          this.dirty.delete(key);
-          chunk.sprite.visible = true;
-          chunk.lastUsed = this.frame;
-        } else if (chunk) {
-          chunk.sprite.visible = false;
-        }
+        const chunk = this.chunks.get(key);
+        if (chunk) chunk.sprite.visible = visible;
+        if (!visible && !within(PREFETCH_MARGIN)) continue;
+        if (chunk) chunk.lastUsed = this.frame;
+        if (chunk && !this.dirty.has(key)) continue;
+        wanted.push({
+          cx, cy, visible,
+          distance: Math.hypot((b.x0 + b.x1) / 2 - midX, ((b.y0 + b.y1) / 2 - midY) * 2),
+        });
       }
     }
-    // LRU eviction
-    if (this.chunks.size > MAX_BAKED_CHUNKS) {
-      const sorted = [...this.chunks.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-      while (this.chunks.size > MAX_BAKED_CHUNKS) {
-        const [key, chunk] = sorted.shift()!;
-        if (chunk.lastUsed === this.frame) break; // everything left is visible
-        this.chunkLayer.removeChild(chunk.sprite);
-        chunk.sprite.destroy();
-        chunk.rt.destroy(true);
-        this.chunks.delete(key);
+    wanted.sort((a, b) => Number(b.visible) - Number(a.visible) || a.distance - b.distance);
+
+    const firstView = this.chunks.size === 0;
+    let bakes = 0;
+    for (const { cx, cy, visible } of wanted) {
+      if (bakes >= BAKES_PER_FRAME && !(firstView && visible)) break;
+      const key = chunkKey(cx, cy);
+      let chunk = this.chunks.get(key);
+      if (!chunk) {
+        const fits = this.makeRoom(this.chunkBytes(cx, cy));
+        if (!visible && !fits) break;
+        chunk = this.createChunk(cx, cy);
+        chunk.sprite.visible = visible;
+        this.chunks.set(key, chunk);
       }
+      this.bakeChunk(chunk);
+      this.dirty.delete(key);
+      bakes++;
     }
+    this.makeRoom(0);
+  }
+
+  private chunkBytes(cx: number, cy: number): number {
+    const b = this.chunkBounds(cx, cy);
+    return Math.ceil(b.x1 - b.x0) * Math.ceil(b.y1 - b.y0) * CHUNK_RESOLUTION ** 2 * 4;
+  }
+
+  /** Drop the longest-unseen chunks until `bytes` more would fit; false when they cannot. */
+  private makeRoom(bytes: number): boolean {
+    let used = bytes;
+    for (const chunk of this.chunks.values()) used += this.chunkBytes(chunk.cx, chunk.cy);
+    if (used <= MAX_BAKED_BYTES) return true;
+    const stale = [...this.chunks.entries()]
+      .filter(([, chunk]) => chunk.lastUsed !== this.frame)
+      .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    for (const [key, chunk] of stale) {
+      used -= this.chunkBytes(chunk.cx, chunk.cy);
+      this.chunkLayer.removeChild(chunk.sprite);
+      chunk.sprite.destroy();
+      chunk.rt.destroy(true);
+      this.chunks.delete(key);
+      if (used <= MAX_BAKED_BYTES) return true;
+    }
+    return false;
   }
 
   destroy(): void {
@@ -383,7 +426,7 @@ export class TerrainLayer {
     const rt = RenderTexture.create({
       width: Math.ceil(b.x1 - b.x0),
       height: Math.ceil(b.y1 - b.y0),
-      resolution: 2,
+      resolution: CHUNK_RESOLUTION,
     });
     rt.source.scaleMode = 'linear';
     const sprite = new Sprite(rt);

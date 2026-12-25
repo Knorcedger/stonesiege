@@ -18,6 +18,9 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 - Fighting, falling buildings, corpses and work under the fog of war can no longer be seen or heard,
   so hidden enemies do not give themselves away.
+- Moving the view across a large map no longer stutters or keeps piling up memory. The ground is
+  prepared a little at a time, just ahead of the camera, and a match now loads only the artwork of
+  the units and buildings that are in it.
 
 ### Changed
 
