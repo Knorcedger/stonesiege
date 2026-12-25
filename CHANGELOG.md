@@ -84,6 +84,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Changed
 
+- The web game can be installed on a computer or tablet from the browser's Install option, with its
+  own window and icon. App icons on Android are smoother.
 - Fields, dirt, sand and snow now meet grass along worn, wandering edges, where whole patches
   used to end in a ruler-straight line.
 - Soldiers and villagers wear their owner's colour as clothing: tunics, hoods, habits, coats and kilts
