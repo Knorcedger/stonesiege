@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Renderer } from 'pixi.js';
 import type { GameMap } from '@bf/sim/types';
-import { fakeAssets } from './renderTestutil';
+import type { GameAssets } from './assets';
+import { fakeAssets, frameOf } from './renderTestutil';
 import { BAKES_PER_FRAME, CHUNK_TILES, MAX_BAKED_BYTES, TerrainLayer } from './terrain';
 import { HALF_H, HALF_W } from './camera';
 
@@ -75,5 +76,62 @@ describe('TerrainLayer baking', () => {
     layer.markTileDirty(80 + 5, 80 + 5);
     for (let i = 0; i < 5; i++) layer.update(view);
     expect(render.mock.calls.length - before).toBe(1);
+  });
+});
+
+describe('ground fringes', () => {
+  // A road running out of dirt into grass: the ground under it changes on the way.
+  const W = 12;
+  const roadMap = {
+    width: W, height: W, seed: 1,
+    terrainIds: ['grass', 'dirt', 'road'],
+    terrain: Uint8Array.from({ length: W * W }, (_, i) => {
+      const x = i % W;
+      const y = Math.floor(i / W);
+      if (y === 6) return 2;
+      return x < 6 ? 1 : 0;
+    }),
+  } as unknown as GameMap;
+
+  /** Frame names in paint order, grouped by the tile centre they are drawn at. */
+  function paintedTiles(): string[][] {
+    const names = new Map<unknown, string>();
+    const byName = new Map<string, ReturnType<typeof frameOf>>();
+    const resolve = (name: string) => {
+      let frame = byName.get(name);
+      if (!frame) {
+        frame = frameOf(2, 2);
+        byName.set(name, frame);
+        names.set(frame.texture, name);
+      }
+      return frame;
+    };
+    const assets = { ...fakeAssets, tryResolve: resolve, resolveFrame: resolve } as unknown as GameAssets;
+    const tiles = new Map<string, string[]>();
+    const render = (options: { container: { children: { texture?: unknown; x: number; y: number }[] } }) => {
+      for (const child of options.container.children) {
+        const name = names.get(child.texture);
+        if (!name) continue;
+        const key = `${child.x},${child.y}`;
+        tiles.set(key, [...(tiles.get(key) ?? []), name]);
+      }
+    };
+    new TerrainLayer({ render } as unknown as Renderer, assets, roadMap)
+      .update({ x0: -400, x1: 400, y0: 0, y1: 400 });
+    return [...tiles.values()];
+  }
+  const isFringe = (name: string) => /^terr\/\w+_\w+\//.test(name);
+
+  it('lie under a road and over any other tile', () => {
+    const fringed = paintedTiles().filter((names) => names.some(isFringe));
+    const roads = fringed.filter((names) => names.some((n) => n.startsWith('terr/road')));
+    const plain = fringed.filter((names) => !names.some((n) => n.startsWith('terr/road')));
+    expect(roads.length).toBeGreaterThan(0);
+    expect(plain.length).toBeGreaterThan(0);
+    for (const names of roads) {
+      const lastFringe = names.map(isFringe).lastIndexOf(true);
+      expect(lastFringe).toBeLessThan(names.findIndex((n) => n.startsWith('terr/road')));
+    }
+    for (const names of plain) expect(isFringe(names[0])).toBe(false);
   });
 });

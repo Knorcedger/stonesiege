@@ -535,6 +535,24 @@ export class TerrainLayer {
     return n;
   }
 
+  /** Edge transitions: higher-priority neighbours bleed a fringe into this tile. */
+  private paintFringes(into: Container, tx: number, ty: number, terr: string, lx: number, ly: number): void {
+    const myTerr = this.transitionTerrainAt(tx, ty) ?? terr;
+    const myPrio = TERRAIN_PRIORITY[myTerr] ?? 1;
+    for (const [dx, dy, edge] of TILE_EDGES) {
+      const nTerr = this.transitionTerrainAt(tx + dx, ty + dy);
+      if (!nTerr || nTerr === myTerr) continue;
+      if ((TERRAIN_PRIORITY[nTerr] ?? 1) <= myPrio) continue;
+      const trans = this.transitionFrame(nTerr, myTerr, edge, tx, ty);
+      if (!trans) continue;
+      const tspr = new Sprite(trans.texture);
+      tspr.anchor.set(trans.anchorX, trans.anchorY);
+      tspr.scale.set(trans.renderScale);
+      tspr.position.set(lx, ly);
+      into.addChild(tspr);
+    }
+  }
+
   private bakeChunk(chunk: Chunk): void {
     const b = this.chunkBounds(chunk.cx, chunk.cy);
     const temp = new Container();
@@ -560,7 +578,8 @@ export class TerrainLayer {
         // Where the road is wider than one tile, the half facing each road
         // neighbour is filled in, so the lanes merge into one band and only the
         // band's outer edge keeps the ribbon's frayed silhouette.
-        if (terr.startsWith('road')) {
+        const isRoad = terr.startsWith('road');
+        if (isRoad) {
           const ground = this.groundFrame(tx, ty);
           if (ground) {
             const gspr = new Sprite(ground.texture);
@@ -569,6 +588,8 @@ export class TerrainLayer {
             gspr.position.set(lx, ly);
             temp.addChild(gspr);
           }
+          // The fringe belongs to that ground, so the track lies over it too.
+          this.paintFringes(temp, tx, ty, terr, lx, ly);
           // Fill the half of the tile facing each road neighbour ACROSS the road,
           // so a road wider than one tile is one band. Never along the run: those
           // two halves are the whole diamond, and filling them would put every
@@ -595,21 +616,7 @@ export class TerrainLayer {
         spr.position.set(lx, ly);
         temp.addChild(spr);
 
-        // Edge transitions: higher-priority neighbors bleed a fringe into this tile.
-        const myTerr = this.transitionTerrainAt(tx, ty) ?? terr;
-        const myPrio = TERRAIN_PRIORITY[myTerr] ?? 1;
-        for (const [dx, dy, edge] of TILE_EDGES) {
-          const nTerr = this.transitionTerrainAt(tx + dx, ty + dy);
-          if (!nTerr || nTerr === myTerr) continue;
-          if ((TERRAIN_PRIORITY[nTerr] ?? 1) <= myPrio) continue;
-          const trans = this.transitionFrame(nTerr, myTerr, edge, tx, ty);
-          if (!trans) continue;
-          const tspr = new Sprite(trans.texture);
-          tspr.anchor.set(trans.anchorX, trans.anchorY);
-          tspr.scale.set(trans.renderScale);
-          tspr.position.set(lx, ly);
-          temp.addChild(tspr);
-        }
+        if (!isRoad) this.paintFringes(temp, tx, ty, terr, lx, ly);
 
         const kind = detailAt(this.map, tx, ty);
         if (kind) paintDetail(detail, kind, tx, ty, lx, ly);
