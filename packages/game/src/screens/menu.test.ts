@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { campaigns } from '@bf/scenarios';
+import { campaigns, scenariosById } from '@bf/scenarios';
 import {
   campaignMenuSummary, menuScrollTopAfterRender, resumeMenuLabel, splitCampaignTitle,
-  thumbnailFocus,
+  teachingChapterLabel, TEACHING_SCENARIO_ID, thumbnailFocus,
 } from './menu';
 
 describe('menuScrollTopAfterRender', () => {
@@ -96,5 +96,13 @@ describe('resumeMenuLabel', () => {
 
   it('keeps a practice or legacy label that has no current chapter', () => {
     expect(resumeMenuLabel({ label: 'Practice match, 12:30' })).toBe('Practice match, 12:30');
+  });
+});
+
+describe('Learn to play', () => {
+  it('starts the first chapter of the first campaign, and names it', () => {
+    expect(scenariosById[TEACHING_SCENARIO_ID]).toBeDefined();
+    expect(campaigns.wallace.scenarioIds[0]).toBe(TEACHING_SCENARIO_ID);
+    expect(teachingChapterLabel()).toContain(scenariosById[TEACHING_SCENARIO_ID].title);
   });
 });

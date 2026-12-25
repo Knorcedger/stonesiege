@@ -10,8 +10,9 @@ import { installNativeBridge, nativePlatform } from './native';
 import { createWebAnalytics, type WebAnalytics } from './analytics';
 import { renderBootError } from './bootError';
 
+// index.html paints the splash inside #app before this script has even loaded;
+// startApp replaces it with the first real screen.
 const app = document.getElementById('app')!;
-app.innerHTML = '<div style="color:#c9b98a;font:16px monospace;padding:2rem">StoneSiege — bootstrapping…</div>';
 
 /**
  * The only place that reads the analytics configuration. Measurement is on
