@@ -6,6 +6,7 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Matches no longer hitch four times a second: redrawing the minimap took longer than a whole frame.
 - Raiders, crossbowmen, housecarls, mangudai and fading bodies wear their owner's colour instead of
   showing patches of magenta.
 - Farm fields fill the whole plot they occupy, and a freshly sown or exhausted field no longer looks

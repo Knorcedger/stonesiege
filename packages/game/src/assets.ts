@@ -221,6 +221,8 @@ export class GameAssets {
   private colorPages = new Map<string, ColorPage[]>();
   /** Colour pages painted since the last upload. */
   private stalePages = new Set<ColorPage>();
+  /** Player ramps as CSS, resolved once: the minimap asks for one per dot. */
+  private rampCss = new Map<number, [string, string, string]>();
   private scratch: CanvasRenderingContext2D | null = null;
   matchColors: number[] = [];
 
@@ -251,6 +253,7 @@ export class GameAssets {
     }));
     const hdLoad = this.loadHdOverrides(hdFiles, hdManifest.assetHashes, store, options.optionalSignal, settled);
     await Promise.all([baseLoad, hdLoad]);
+    this.rampCss.clear(); // anything asked for mid-load may have used the fallback
     assertCompleteHdArtwork(options.artworkMode, hdManifest, this.hdFrames.size);
     // Only a proven-complete boot may garbage-collect the store: after a
     // partial or aborted load the untouched entries may be the very set the
@@ -420,6 +423,15 @@ export class GameAssets {
 
   /** Player ramp [light, mid, dark] as CSS hex, from atlas meta when available. */
   getPlayerRampCss(colorIdx: number): [string, string, string] {
+    const cached = this.rampCss.get(colorIdx);
+    if (cached) return cached;
+    const ramp = this.resolvePlayerRampCss(colorIdx);
+    this.rampCss.set(colorIdx, ramp);
+    return ramp;
+  }
+
+  /** Scans every loaded frame's atlas, so callers go through the cache above. */
+  private resolvePlayerRampCss(colorIdx: number): [string, string, string] {
     for (const atlas of this.allAtlases()) {
       const ramp = atlas.playerRamps?.[colorIdx];
       if (ramp) {
