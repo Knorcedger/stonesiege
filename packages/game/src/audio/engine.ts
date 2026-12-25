@@ -4,6 +4,7 @@
 // event mapping in audio/events.ts. Every entry point is defensive — audio
 // failure must never reach gameplay.
 
+import { NATIVE_RESUME_EVENT } from '../nativeEvents';
 import { getSettings, onSettingsChanged, type GameSettings } from '../settings';
 import { playVoice, startAmbient, type SfxName } from './synth';
 import { DEFAULT_POLICIES, SfxThrottle } from './throttle';
@@ -48,6 +49,15 @@ export const SFX_CATEGORY: Record<SfxName, string> = {
   uiTap: 'ui',
 };
 
+/**
+ * Whether a context needs resume(). Safari parks a context in 'interrupted'
+ * after a call, Siri or a trip to another app; that is not 'suspended', and
+ * checking only for the latter left the game silent until a reload.
+ */
+export function contextNeedsResume(state: string): boolean {
+  return state !== 'running' && state !== 'closed';
+}
+
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -72,9 +82,15 @@ export class AudioEngine {
     const onVis = (): void => {
       this.hidden = document.hidden;
       this.applyVolumes();
+      if (!this.hidden) this.wake();
     };
+    const onNativeResume = (): void => this.wake();
     document.addEventListener('visibilitychange', onVis);
-    this.disposers.push(() => document.removeEventListener('visibilitychange', onVis));
+    window.addEventListener(NATIVE_RESUME_EVENT, onNativeResume);
+    this.disposers.push(() => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener(NATIVE_RESUME_EVENT, onNativeResume);
+    });
 
     this.disposers.push(onSettingsChanged(() => this.applyVolumes()));
   }
@@ -91,8 +107,23 @@ export class AudioEngine {
     this.ctx = null;
   }
 
+  /** Back in the foreground: revive a context the system paused. Never creates one. */
+  private wake(): void {
+    if (this.ctx) this.ensureContext();
+  }
+
+  private startAmbientIfReady(): void {
+    if (this.ambientWanted && !this.stopAmbientFn && this.ctx?.state === 'running' && this.ambientBus) {
+      this.stopAmbientFn = startAmbient(this.ctx, this.ambientBus);
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     try {
+      if (this.ctx?.state === 'closed') {
+        this.ctx = null; // a closed context can never play again
+        this.stopAmbientFn = null;
+      }
       if (!this.ctx) {
         const Ctor = window.AudioContext
           ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -106,10 +137,10 @@ export class AudioEngine {
         this.master.connect(this.ctx.destination);
         this.applyVolumes();
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
-      if (this.ambientWanted && !this.stopAmbientFn && this.ctx.state === 'running' && this.ambientBus) {
-        this.stopAmbientFn = startAmbient(this.ctx, this.ambientBus);
+      if (contextNeedsResume(this.ctx.state)) {
+        void this.ctx.resume().then(() => this.startAmbientIfReady()).catch(() => undefined);
       }
+      this.startAmbientIfReady();
       return this.ctx;
     } catch {
       return null;
