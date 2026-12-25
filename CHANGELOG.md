@@ -6,6 +6,7 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- On a portrait phone the clock, help and pause buttons stay together at the right of the top bar.
 - The end-of-match summary no longer counts sheep as units lost, slain or standing.
 - The current objective is shown once; the open list no longer repeats it over the battlefield.
 - Roads stay unbroken where they leave dirt for grass; a green outline used to cross them.

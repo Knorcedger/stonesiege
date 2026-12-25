@@ -301,7 +301,9 @@ const HUD_CSS = `
   flex-wrap:wrap; align-items:center; gap:2px 12px; padding:0 10px; pointer-events:auto; }
 .bf-res { display:flex; align-items:center; gap:5px; font-size:16px; }
 .bf-res canvas { width:22px; height:22px; image-rendering:auto; }
-.bf-age { margin-left:auto; font-size:16px; color:#E6C04A; letter-spacing:1px; }
+/* Age, clock, help and pause wrap as one group, so pause keeps its corner. */
+.bf-topend { margin-left:auto; display:flex; align-items:center; gap:inherit; }
+.bf-age { font-size:16px; color:#E6C04A; letter-spacing:1px; }
 .bf-time { min-width:42px; text-align:right; color:#DABE8D; font-size:18px; }
 .bf-btn { position:relative; pointer-events:auto; background:#46331F; color:#EFDDB5; border:1px solid #8A6414; border-radius:3px; font-family:inherit; font-size:14px; padding:3px 10px; cursor:pointer; }
 .bf-btn:active { transform:translate(1px,1px); }
@@ -1005,15 +1007,19 @@ export class Hud {
       ? 'Idle soldiers\nTap: go to the next one\nHold: select your whole army'
       : 'Idle soldiers\nClick: go to the next one\nHold: select your whole army');
 
+    const end = document.createElement('div');
+    end.className = 'bf-topend';
+    bar.appendChild(end);
+
     this.ageSpan = document.createElement('span');
     this.ageSpan.className = 'bf-age';
-    bar.appendChild(this.ageSpan);
+    end.appendChild(this.ageSpan);
 
     this.timeSpan = document.createElement('span');
     this.timeSpan.className = 'bf-time bf-num';
     this.timeSpan.textContent = '0:00';
     setGameTooltip(this.timeSpan, 'Elapsed game time');
-    bar.appendChild(this.timeSpan);
+    end.appendChild(this.timeSpan);
 
     this.helpBtn = document.createElement('button');
     this.helpBtn.className = 'bf-btn bf-helpbtn';
@@ -1022,7 +1028,7 @@ export class Hud {
     setGameTooltip(this.helpBtn, 'Help and controls');
     this.helpBtn.setAttribute('aria-haspopup', 'dialog');
     this.helpBtn.addEventListener('click', () => this.openHelp());
-    bar.appendChild(this.helpBtn);
+    end.appendChild(this.helpBtn);
 
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.className = 'bf-btn';
@@ -1033,7 +1039,7 @@ export class Hud {
       activatePauseControl(this.host, this.matchFinished);
       if (!this.matchFinished) this.syncPauseUi();
     });
-    bar.appendChild(this.pauseBtn);
+    end.appendChild(this.pauseBtn);
     this.stage.appendChild(bar);
   }
 
