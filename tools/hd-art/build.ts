@@ -18,9 +18,12 @@ import { genUnits } from '../assetgen/src/gen-units.ts';
 import { PALETTE } from '../assetgen/src/palette.ts';
 import { Raster } from '../assetgen/src/raster.ts';
 import { alphaBounds, type AlphaBounds } from './alpha-bounds.ts';
+import { dyeGarment, isBlueDye, removeGreenSpill, type Garment } from './cloth.ts';
 import { shouldMirrorDirectionSheetCell } from './direction-sheet-layout.ts';
+import { sheetFigures } from './figures.ts';
 import { assetContentHash } from './manifestHash.ts';
 import { HD_DENSITY, MaterialLibrary, materializeFrame } from './materialize.ts';
+import { padRaster, shrinkPadding, type Padding } from './padding.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const HERO_SOURCE = join(ROOT, 'art/hd/frames/town-center-dark-neutral.png');
@@ -29,6 +32,7 @@ const OUT = join(ROOT, 'apps/web/public/assets/hd');
 const MAX_ATLAS = 2048;
 const HERO_FRAME = 'bld/townCenter/dark/done';
 const cutoutSourceCache = new Map<string, PNG>();
+const sheetFigureCache = new Map<string, PNG[]>();
 
 async function writeLosslessWebp(path: string, raster: Raster): Promise<void> {
   await sharp(Buffer.from(raster.data), {
@@ -62,8 +66,10 @@ interface CutoutSpec {
   dominantComponent?: boolean;
   /** Ignore generator haze below this alpha while fitting a cutout. */
   alphaThreshold?: number;
-  /** Convert authored blue cloth to the runtime team ramp, with a sash fallback. */
-  teamColor?: 'blue' | 'sash';
+  /** Convert authored blue heraldry to the runtime team ramp. */
+  teamColor?: 'blue';
+  /** Clothing that carries the team ramp when the render has no blue heraldry. */
+  garment?: Garment;
   /** Add authored-raster motion without falling back to the legacy pixel rig. */
   pose?: {
     kind: 'attack' | 'die' | 'stride' | 'gather' | 'gait';
@@ -81,7 +87,7 @@ interface WalkGridOptions {
   fitWidth?: number;
   fitHeight?: number;
   bottom?: number;
-  teamColor?: 'blue' | 'sash';
+  garment?: Garment;
   walkFrames?: number;
   /**
    * Drive the walk cycle with a synthesized gait instead of the authored cells.
@@ -107,7 +113,8 @@ function walkGridCutouts(
     fitHeight: options.fitHeight ?? 0.96,
     bottom: options.bottom ?? 0.97,
     stableSize: options.stableSize,
-    teamColor: options.teamColor ?? 'blue',
+    teamColor: 'blue',
+    ...(options.garment ? { garment: options.garment } : {}),
     // Every pose in the family is cropped from the same grid sheet, so every
     // pose has to ignore the neighbouring cell's bleed when it measures its own
     // bounds. Measuring only `walk` this way left `idle` fitted around a
@@ -121,6 +128,9 @@ function walkGridCutouts(
   ];
 
   return ids.flatMap((id) => AUTHORED_DIRECTIONS.flatMap((dir) => {
+    // One scale for everything a unit does in a direction. Fitting each action
+    // separately made a soldier grow or shrink as he stopped, struck or fell.
+    const scaleGroup = `unit:${source}:${dir}`;
     const cell = (column: number) => ({
       columns: sourceFrames,
       rows: AUTHORED_DIRECTIONS.length,
@@ -130,24 +140,26 @@ function walkGridCutouts(
     return [
       {
         ...common,
+        scaleGroup,
         frames: [`unit/${id}/idle/${dir}/0`, `unit/${id}/idle/${dir}/1`],
         cell: cell(0),
       },
       ...Array.from({ length: walkFrames }, (_, frame): CutoutSpec => ({
         ...common,
+        scaleGroup,
         frames: [`unit/${id}/walk/${dir}/${frame}`],
         // A synthesized gait reads every frame off one authored cell. Sharing a
         // cell is the point: the sheet's cell-to-cell translation and per-cell
         // jitter are exactly what leaked back in as a planted foot creeping
         // forward, and a single cell cannot contribute either.
         cell: cell(options.syntheticGait ? 0 : frame),
-        scaleGroup: `walk:${source}:${dir}`,
         ...(options.syntheticGait
           ? { pose: { kind: 'gait' as const, progress: frame / walkFrames, direction: dir } }
           : {}),
       })),
       ...Array.from({ length: 5 }, (_, frame): CutoutSpec => ({
         ...common,
+        scaleGroup,
         frames: [`unit/${id}/attack/${dir}/${frame}`],
         cell: cell([0, 1, 3, 2, 0][frame]),
         pose: {
@@ -158,6 +170,7 @@ function walkGridCutouts(
       })),
       ...Array.from({ length: 5 }, (_, frame): CutoutSpec => ({
         ...common,
+        scaleGroup,
         stableSize: deathSize,
         frames: [`unit/${id}/die/${dir}/${frame}`],
         cell: cell(Math.min(frame, sourceFrames - 1)),
@@ -165,6 +178,7 @@ function walkGridCutouts(
       })),
       ...Array.from({ length: 3 }, (_, frame): CutoutSpec => ({
         ...common,
+        scaleGroup,
         stableSize: deathSize,
         frames: [`unit/${id}/decay/${dir}/${frame}`],
         cell: cell(sourceFrames - 1),
@@ -598,32 +612,32 @@ const CUTOUT_SPECS: readonly CutoutSpec[] = [
     // This sheet's six cells are the same standing pose translated across the
     // strip: dirs 3 and 4 hold their feet within 2.5px of the body for the
     // whole "cycle". Synthesize the gait rather than ship a sliding statue.
-    { stableSize: [84, 88], syntheticGait: true },
+    { stableSize: [84, 88], garment: 'slate', syntheticGait: true },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/pikeman-walk-grid-cutout-v1.png',
     ['spearman', 'pikeman'],
-    { stableSize: [104, 90] },
+    { stableSize: [104, 90], garment: 'slate' },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/longbowman-walk-grid-cutout-v1.png',
     ['archer', 'longbowman', 'eliteLongbowman'],
-    { stableSize: [104, 90] },
+    { stableSize: [104, 90], garment: 'hood' },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/crossbowman-walk-grid-cutout-v1.png',
     ['crossbowman', 'arbalester'],
-    { stableSize: [92, 90] },
+    { stableSize: [92, 90], garment: 'linen' },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/skirmisher-walk-grid-cutout-v1.png',
     ['skirmisher', 'eliteSkirmisher'],
-    { stableSize: [104, 90] },
+    { stableSize: [104, 90], garment: 'slate' },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/highland-raider-walk-grid-cutout-v1.png',
     ['highlandRaider', 'eliteHighlandRaider'],
-    { stableSize: [104, 96] },
+    { stableSize: [104, 96], garment: 'plaid' },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/housecarl-walk-grid-cutout-v1.png',
@@ -638,17 +652,17 @@ const CUTOUT_SPECS: readonly CutoutSpec[] = [
   ...walkGridCutouts(
     'art/hd/frames/units/mangudai-walk-grid-cutout-v1.png',
     ['mangudai'],
-    { stableSize: [128, 112], walkFrames: 8 },
+    { garment: 'teal', stableSize: [128, 112], walkFrames: 8 },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/cataphract-walk-grid-cutout-v1.png',
     ['cataphract'],
-    { stableSize: [132, 116], walkFrames: 8 },
+    { garment: 'crimson', stableSize: [132, 116], walkFrames: 8 },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/mamluk-walk-grid-cutout-v1.png',
     ['mamluk'],
-    { stableSize: [128, 112], walkFrames: 8 },
+    { garment: 'teal', stableSize: [128, 112], walkFrames: 8 },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/paladin-walk-grid-cutout-v1.png',
@@ -658,7 +672,7 @@ const CUTOUT_SPECS: readonly CutoutSpec[] = [
   ...walkGridCutouts(
     'art/hd/frames/units/monk-walk-grid-cutout-v1.png',
     ['monk'],
-    { stableSize: [84, 90], teamColor: 'sash' },
+    { stableSize: [84, 90], garment: 'habit' },
   ),
   ...walkGridCutouts(
     'art/hd/frames/units/siege-ram-roll-grid-cutout-v1.png',
@@ -954,18 +968,25 @@ function heroFrame(): { frame: FrameDef; masked: number } {
   return { frame: { name: HERO_FRAME, raster, anchor: { x: 288, y: 267 } }, masked };
 }
 
-function cellBounds(png: PNG, spec: CutoutSpec): AlphaBounds {
-  if (!spec.cell) return { left: 0, top: 0, right: png.width - 1, bottom: png.height - 1 };
+/** The authored render a spec draws from: a whole file, or one figure of a sheet. */
+function cutoutSource(spec: CutoutSpec): PNG {
+  let png = cutoutSourceCache.get(spec.source);
+  if (!png) {
+    png = PNG.sync.read(readFileSync(join(ROOT, spec.source)));
+    cutoutSourceCache.set(spec.source, png);
+  }
+  if (!spec.cell) return png;
   const { columns, rows, column, row } = spec.cell;
   if (columns < 1 || rows < 1 || column < 0 || column >= columns || row < 0 || row >= rows) {
     throw new Error(`invalid ${columns}x${rows} grid cell ${column},${row} for ${spec.source}`);
   }
-  return {
-    left: Math.round((column * png.width) / columns),
-    top: Math.round((row * png.height) / rows),
-    right: Math.round(((column + 1) * png.width) / columns) - 1,
-    bottom: Math.round(((row + 1) * png.height) / rows) - 1,
-  };
+  const key = `${spec.source}:${columns}x${rows}`;
+  let figures = sheetFigureCache.get(key);
+  if (!figures) {
+    figures = sheetFigures(png, columns, rows);
+    sheetFigureCache.set(key, figures);
+  }
+  return figures[row * columns + column];
 }
 
 /** Bounds of the main connected silhouette inside one animation-sheet cell. */
@@ -1232,6 +1253,9 @@ function applyWalkGait(
 }
 
 /** Preserve premium source pixels while adding readable attack, gait, and fall silhouettes. */
+/** Largest distance, in HD pixels, a swing or a fall may leave the standing canvas. */
+const POSE_ROOM = 48;
+
 function transformCutoutPose(
   source: Raster,
   pose: NonNullable<CutoutSpec['pose']>,
@@ -1277,7 +1301,8 @@ function transformCutoutPose(
     const fallSign = pose.direction <= 2 ? -1 : 1;
     angle = fallSign * pose.progress * Math.PI * 0.4;
     scaleY = 1 - pose.progress * 0.16;
-    offsetY = pose.progress * 1.5;
+    // A lying body straddles its ground line instead of hanging below it.
+    offsetY = -pose.progress * 6;
   }
 
   const cos = Math.cos(angle);
@@ -1304,9 +1329,9 @@ function restoreExactTeamMask(raster: Raster): void {
       const [r, g, b, a] = raster.get(x, y);
       if (a < 12 || r < 72 || b < 72 || g > 72 || Math.abs(r - b) > 80) continue;
       const brightness = Math.max(r, b);
-      const mask = brightness >= 176
+      const mask = brightness >= 230
         ? [255, 0, 255] as const
-        : brightness >= 112
+        : brightness >= 179
           ? [204, 0, 204] as const
           : [153, 0, 153] as const;
       raster.set(x, y, mask, a);
@@ -1332,12 +1357,8 @@ const cutoutMetricsCache = new WeakMap<CutoutSpec, Map<string, CutoutMetrics>>()
 function cutoutMetrics(spec: CutoutSpec, name: string, base: FrameDef): CutoutMetrics {
   const cached = cutoutMetricsCache.get(spec)?.get(name);
   if (cached) return cached;
-  let png = cutoutSourceCache.get(spec.source);
-  if (!png) {
-    png = PNG.sync.read(readFileSync(join(ROOT, spec.source)));
-    cutoutSourceCache.set(spec.source, png);
-  }
-  const region = cellBounds(png, spec);
+  const png = cutoutSource(spec);
+  const region: AlphaBounds = { left: 0, top: 0, right: png.width - 1, bottom: png.height - 1 };
   const bounds = spec.dominantComponent
     ? dominantAlphaBounds(png, region, spec.alphaThreshold)
     : alphaBounds(png, region, spec.alphaThreshold);
@@ -1414,7 +1435,8 @@ function cutoutFrame(spec: CutoutSpec, name: string, base: FrameDef, sharedScale
   const bottom = Math.round(height * (spec.bottom ?? 0.95)) + motionBob;
   const dy = bottom - drawHeight;
   let raster = new Raster(width, height);
-  let authoredMaskPixels = 0;
+  const garment: Garment | undefined = spec.garment
+    ?? (authoredVillager ? 'tunic' : /^unit\/(scout|lightCavalry)\//.test(name) ? 'coat' : undefined);
   const decayFrame = name.match(/\/decay\/\d\/(\d+)$/);
   const frameOpacity = decayFrame ? [0.76, 0.52, 0.3][Number(decayFrame[1])] ?? 0.3 : 1;
   for (let y = 0; y < drawHeight; y++) {
@@ -1428,64 +1450,32 @@ function cutoutFrame(spec: CutoutSpec, name: string, base: FrameDef, sharedScale
         g = luma;
         b = luma;
       }
-      if (spec.teamColor === 'blue' && a > 8 && b > 55 && b - r > 18 && b - g > 6) {
+      if (name.startsWith('unit/')) g = removeGreenSpill(r, g, b);
+      if (spec.teamColor === 'blue' && !garment && a > 8 && isBlueDye(r, g, b)) {
         const brightness = Math.max(r, g, b);
         [r, g, b] = brightness >= 176
           ? [255, 0, 255]
           : brightness >= 96
             ? [204, 0, 204]
             : [153, 0, 153];
-        authoredMaskPixels++;
       }
       a = Math.round(a * frameOpacity);
       if (a > 0) raster.set(dx + x, dy + y, [r, g, b], a);
     }
   }
-  const needsAuthoredSash = spec.teamColor === 'sash'
-    || (spec.teamColor === 'blue' && authoredMaskPixels < 8);
-  if (needsAuthoredSash) {
-    const sashY = Math.round(dy + drawHeight * 0.52);
-    const sashHalfWidth = Math.max(2, Math.round(drawWidth * 0.2));
-    const sashCenter = Math.round(dx + drawWidth / 2);
-    for (let y = sashY; y < sashY + 3; y++) {
-      for (let x = sashCenter - sashHalfWidth; x <= sashCenter + sashHalfWidth; x++) {
-        const [, , , a] = raster.get(x, y);
-        if (a > 24) raster.set(x, y, y === sashY ? [255, 0, 255] : [204, 0, 204], a);
-      }
-    }
-  } else if (authoredVillager) {
-    // A stable generated sash follows the resized body. Reusing the aggressively
-    // trimmed mechanical mask put detached blue pixels beside wider carry poses.
-    const sashY = Math.round(dy + drawHeight * (name.includes('/attack/') ? 0.6 : 0.52));
-    const sashHalfWidth = Math.max(2, Math.round(drawWidth * 0.28));
-    const sashCenter = Math.round(dx + drawWidth / 2);
-    for (let y = sashY; y < sashY + 3; y++) {
-      for (let x = sashCenter - sashHalfWidth; x <= sashCenter + sashHalfWidth; x++) {
-        const [, , , a] = raster.get(x, y);
-        if (a > 24) raster.set(x, y, y === sashY ? [255, 0, 255] : [204, 0, 204], a);
-      }
-    }
-  } else if (authoredScout) {
-    // Paint a compact team-color cloth onto the current horse pose. Reusing the
-    // old frame coordinates put the cloth beside the newly rendered horse,
-    // especially when it faced north or west.
-    const clothY = Math.round(dy + drawHeight * 0.64);
-    const clothHalfWidth = Math.max(3, Math.round(drawWidth * 0.2));
-    const clothCenter = Math.round(dx + drawWidth / 2);
-    for (let y = clothY; y < clothY + 5; y++) {
-      for (let x = clothCenter - clothHalfWidth; x <= clothCenter + clothHalfWidth; x++) {
-        const [, , , a] = raster.get(x, y);
-        if (a > 24) {
-          raster.set(x, y, y < clothY + 2 ? [255, 0, 255] : [204, 0, 204], a);
-        }
-      }
-    }
+  // Dyed before any pose transform, so cloth moves and falls with the body.
+  if (garment && dyeGarment(raster, garment, authoredVillager && /\/(die|decay)\//.test(name)) === 0) {
+    throw new Error(`${name} shows no ${garment} to carry the player colour`);
   }
+  let room: Padding = { left: 0, top: 0, right: 0, bottom: 0 };
   if (spec.pose) {
-    raster = spec.pose.kind === 'gait'
-      ? applyWalkGait(raster, spec.pose.direction, spec.pose.progress, bottom)
-      : transformCutoutPose(raster, spec.pose, bottom);
-    if (spec.teamColor) restoreExactTeamMask(raster);
+    if (spec.pose.kind === 'gait') {
+      raster = applyWalkGait(raster, spec.pose.direction, spec.pose.progress, bottom);
+    } else {
+      const posed = transformCutoutPose(padRaster(raster, POSE_ROOM), spec.pose, bottom + POSE_ROOM);
+      ({ raster, kept: room } = shrinkPadding(posed, POSE_ROOM));
+    }
+    if (spec.teamColor || garment) restoreExactTeamMask(raster);
   }
   const buildingMatch = name.match(/^bld\/([^/]+)\//);
   const buildingSize = buildingMatch ? buildingDefs[buildingMatch[1]]?.size : undefined;
@@ -1500,7 +1490,7 @@ function cutoutFrame(spec: CutoutSpec, name: string, base: FrameDef, sharedScale
     || name.startsWith('obj/wolf/');
   const footprintSize = buildingSize ?? farmSize;
   const anchor = spec.stableSize || authoredVillager || authoredScout || groundedObject
-    ? { x: Math.round(width / 2), y: bottom }
+    ? { x: Math.round(width / 2) + room.left, y: bottom + room.top }
     : footprintSize !== undefined
       ? {
           x: Math.round(width / 2),

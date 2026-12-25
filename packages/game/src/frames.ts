@@ -125,14 +125,9 @@ export function heroAccentFor(defId: string): ColorAccent | undefined {
 }
 
 /**
- * Multiply tint for a hero's sprite, or undefined for everyone else.
- *
- * The palette accent above only bites on art painted from the master palette. The HD
- * pack is pre-rendered 3D with thousands of blended colours — and its champion and
- * militia frames are the SAME art — so there the hero needs a tint instead. The hero's
- * light tone is normalised up to a fixed brightness first: multiplying by a mid or
- * dark tone would just smother the sprite, while the normalised hue reads as dyed
- * cloth and keeps the shading underneath.
+ * The colour of a hero's star and ground mark, or undefined for everyone else: his light
+ * tone, normalised up to a fixed brightness so every hero's mark is equally easy to see.
+ * The figure itself is dyed by `heroAccentFor`, never tinted.
  */
 export function heroTintFor(defId: string): number | undefined {
   const cloth = gameData.units[defId]?.heroCloth;

@@ -460,7 +460,7 @@ export class GameAssets {
         : ramps[color] ?? ramps[0];
     // Terrain, UI, and many world frames carry neither ownership nor accent pixels.
     // Reuse their plain atlas texture without allocating a per-variant copy.
-    if (!applyEntityPalette(pixels.data, atlas.maskPalette, ramp, accent)) {
+    if (!applyEntityPalette(pixels.data, atlas.maskPalette, ramp, accent, atlas.density > 1)) {
       this.colorCache.set(key, plain);
       return plain;
     }

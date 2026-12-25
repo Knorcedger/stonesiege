@@ -6,6 +6,9 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Crossbowmen, monks, archers and other troops no longer lose the top of their heads in some
+  directions, soldiers stay the same size when they stop or strike, and a falling body or a raised
+  weapon is no longer cut off at the edge of its picture.
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs
@@ -31,6 +34,10 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Changed
 
+- Soldiers and villagers wear their owner's colour as clothing: tunics, hoods, habits, coats and kilts
+  take the dye, with folds and shadows, in place of a flat ribbon across the chest.
+- Campaign heroes keep natural faces, leather and horses. Their own colour now sits on their mail and
+  cloth and no longer washes over the whole figure.
 - Water moves: ripples and glints drift across rivers, foam washes along the bank and the ground beside
   it is damp. The ruled dashes that repeated across every river are gone.
 - Zooming follows your fingers and stays where you leave it. The wheel, keys and buttons glide between

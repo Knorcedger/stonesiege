@@ -2,8 +2,8 @@
  "frames": {
   "bld/gate/construct0": {
    "frame": {
-    "x": 772,
-    "y": 928,
+    "x": 1543,
+    "y": 944,
     "w": 128,
     "h": 152
    },
@@ -26,8 +26,8 @@
   },
   "bld/gate/construct1": {
    "frame": {
-    "x": 901,
-    "y": 928,
+    "x": 1672,
+    "y": 944,
     "w": 128,
     "h": 152
    },
@@ -50,8 +50,8 @@
   },
   "bld/gate/construct2": {
    "frame": {
-    "x": 1030,
-    "y": 928,
+    "x": 1801,
+    "y": 944,
     "w": 128,
     "h": 152
    },
@@ -74,8 +74,8 @@
   },
   "bld/gate/done": {
    "frame": {
-    "x": 1159,
-    "y": 928,
+    "x": 1,
+    "y": 1165,
     "w": 128,
     "h": 152
    },
@@ -98,8 +98,8 @@
   },
   "bld/gate/door": {
    "frame": {
-    "x": 1288,
-    "y": 928,
+    "x": 130,
+    "y": 1165,
     "w": 128,
     "h": 152
    },
@@ -122,8 +122,8 @@
   },
   "bld/gate/open": {
    "frame": {
-    "x": 1417,
-    "y": 928,
+    "x": 259,
+    "y": 1165,
     "w": 128,
     "h": 152
    },
@@ -146,8 +146,8 @@
   },
   "bld/guardTower/construct0": {
    "frame": {
-    "x": 1030,
-    "y": 354,
+    "x": 130,
+    "y": 707,
     "w": 128,
     "h": 220
    },
@@ -170,8 +170,8 @@
   },
   "bld/guardTower/construct1": {
    "frame": {
-    "x": 1159,
-    "y": 354,
+    "x": 259,
+    "y": 707,
     "w": 128,
     "h": 220
    },
@@ -194,8 +194,8 @@
   },
   "bld/guardTower/construct2": {
    "frame": {
-    "x": 1288,
-    "y": 354,
+    "x": 388,
+    "y": 707,
     "w": 128,
     "h": 220
    },
@@ -218,8 +218,8 @@
   },
   "bld/guardTower/done": {
    "frame": {
-    "x": 1417,
-    "y": 354,
+    "x": 517,
+    "y": 707,
     "w": 128,
     "h": 220
    },
@@ -242,8 +242,8 @@
   },
   "bld/house/castle/done": {
    "frame": {
-    "x": 1546,
-    "y": 354,
+    "x": 646,
+    "y": 707,
     "w": 256,
     "h": 220
    },
@@ -266,7 +266,7 @@
   },
   "bld/house/construct0": {
    "frame": {
-    "x": 1,
+    "x": 903,
     "y": 707,
     "w": 256,
     "h": 220
@@ -290,7 +290,7 @@
   },
   "bld/house/construct1": {
    "frame": {
-    "x": 258,
+    "x": 1160,
     "y": 707,
     "w": 256,
     "h": 220
@@ -314,7 +314,7 @@
   },
   "bld/house/construct2": {
    "frame": {
-    "x": 515,
+    "x": 1417,
     "y": 707,
     "w": 256,
     "h": 220
@@ -338,7 +338,7 @@
   },
   "bld/house/dark/done": {
    "frame": {
-    "x": 772,
+    "x": 1674,
     "y": 707,
     "w": 256,
     "h": 220
@@ -362,8 +362,8 @@
   },
   "bld/house/feudal/done": {
    "frame": {
-    "x": 1029,
-    "y": 707,
+    "x": 1,
+    "y": 944,
     "w": 256,
     "h": 220
    },
@@ -386,8 +386,8 @@
   },
   "bld/house/imperial/done": {
    "frame": {
-    "x": 1286,
-    "y": 707,
+    "x": 258,
+    "y": 944,
     "w": 256,
     "h": 220
    },
@@ -410,7 +410,7 @@
   },
   "bld/keep/construct0": {
    "frame": {
-    "x": 514,
+    "x": 1542,
     "y": 354,
     "w": 128,
     "h": 236
@@ -434,7 +434,7 @@
   },
   "bld/keep/construct1": {
    "frame": {
-    "x": 643,
+    "x": 1671,
     "y": 354,
     "w": 128,
     "h": 236
@@ -458,7 +458,7 @@
   },
   "bld/keep/construct2": {
    "frame": {
-    "x": 772,
+    "x": 1800,
     "y": 354,
     "w": 128,
     "h": 236
@@ -482,8 +482,8 @@
   },
   "bld/keep/done": {
    "frame": {
-    "x": 901,
-    "y": 354,
+    "x": 1,
+    "y": 707,
     "w": 128,
     "h": 236
    },
@@ -506,8 +506,8 @@
   },
   "bld/lumberCamp/construct0": {
    "frame": {
-    "x": 1543,
-    "y": 707,
+    "x": 515,
+    "y": 944,
     "w": 256,
     "h": 200
    },
@@ -530,8 +530,8 @@
   },
   "bld/lumberCamp/construct1": {
    "frame": {
-    "x": 1,
-    "y": 928,
+    "x": 772,
+    "y": 944,
     "w": 256,
     "h": 200
    },
@@ -554,8 +554,8 @@
   },
   "bld/lumberCamp/construct2": {
    "frame": {
-    "x": 258,
-    "y": 928,
+    "x": 1029,
+    "y": 944,
     "w": 256,
     "h": 200
    },
@@ -578,8 +578,8 @@
   },
   "bld/lumberCamp/done": {
    "frame": {
-    "x": 515,
-    "y": 928,
+    "x": 1286,
+    "y": 944,
     "w": 256,
     "h": 200
    },
@@ -695,6 +695,102 @@
     "x": 0.5,
     "y": 0.5852
    }
+  },
+  "bld/mill/construct0": {
+   "frame": {
+    "x": 514,
+    "y": 354,
+    "w": 256,
+    "h": 252
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 252
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 252
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6944
+   }
+  },
+  "bld/mill/construct1": {
+   "frame": {
+    "x": 771,
+    "y": 354,
+    "w": 256,
+    "h": 252
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 252
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 252
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6944
+   }
+  },
+  "bld/mill/construct2": {
+   "frame": {
+    "x": 1028,
+    "y": 354,
+    "w": 256,
+    "h": 252
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 252
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 252
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6944
+   }
+  },
+  "bld/mill/done": {
+   "frame": {
+    "x": 1285,
+    "y": 354,
+    "w": 256,
+    "h": 252
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 252
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 252
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6944
+   }
   }
  },
  "meta": {
@@ -704,7 +800,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 2048,
-   "h": 1129
+   "h": 1318
   },
   "scale": 2,
   "bannerfall": {

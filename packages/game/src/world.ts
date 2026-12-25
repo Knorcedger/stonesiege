@@ -1097,12 +1097,10 @@ export class WorldLayer {
     view.sprite.alpha = sprAlpha;
     view.cornerSprite.alpha = sprAlpha;
     view.gateDoor.alpha = sprAlpha;
-    // damage-taken red blink (attackImpact recorded in onSimEvents), else the hero
-    // tint. The blink deliberately wins: a hero being hurt is the more urgent read,
-    // and the accent returns the moment the blink expires.
+    // damage-taken red blink (attackImpact recorded in onSimEvents)
     const tint = (this.damagedUntil.get(e.id) ?? 0) > tickFloat
       ? HIT_TINT[e.kind === 'building' ? 'building' : 'unit']
-      : (e.kind === 'unit' ? heroTintFor(e.defId) : undefined) ?? 0xffffff;
+      : 0xffffff;
     view.sprite.tint = tint;
     view.cornerSprite.tint = tint;
     view.gateDoor.tint = tint;

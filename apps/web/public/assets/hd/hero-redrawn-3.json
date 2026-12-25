@@ -1,201 +1,9 @@
 {
  "frames": {
-  "bld/stable/construct0": {
-   "frame": {
-    "x": 514,
-    "y": 787,
-    "w": 384,
-    "h": 284
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 284
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 284
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.6127
-   }
-  },
-  "bld/stable/construct1": {
-   "frame": {
-    "x": 899,
-    "y": 787,
-    "w": 384,
-    "h": 284
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 284
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 284
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.6127
-   }
-  },
-  "bld/stable/construct2": {
-   "frame": {
-    "x": 1284,
-    "y": 787,
-    "w": 384,
-    "h": 284
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 284
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 284
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.6127
-   }
-  },
-  "bld/stable/done": {
-   "frame": {
-    "x": 1,
-    "y": 1156,
-    "w": 384,
-    "h": 284
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 384,
-    "h": 284
-   },
-   "sourceSize": {
-    "w": 384,
-    "h": 284
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.6127
-   }
-  },
-  "bld/stoneWall/construct0": {
-   "frame": {
-    "x": 386,
-    "y": 1156,
-    "w": 128,
-    "h": 132
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 132
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 132
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.7045
-   }
-  },
-  "bld/stoneWall/construct1": {
-   "frame": {
-    "x": 515,
-    "y": 1156,
-    "w": 128,
-    "h": 132
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 132
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 132
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.7045
-   }
-  },
-  "bld/stoneWall/construct2": {
-   "frame": {
-    "x": 644,
-    "y": 1156,
-    "w": 128,
-    "h": 132
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 132
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 132
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.7045
-   }
-  },
-  "bld/stoneWall/done": {
-   "frame": {
-    "x": 773,
-    "y": 1156,
-    "w": 128,
-    "h": 132
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 132
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 132
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.7045
-   }
-  },
   "bld/townCenter/castle/done": {
    "frame": {
-    "x": 578,
-    "y": 1,
+    "x": 1027,
+    "y": 418,
     "w": 512,
     "h": 368
    },
@@ -218,8 +26,8 @@
   },
   "bld/townCenter/construct0": {
    "frame": {
-    "x": 1091,
-    "y": 1,
+    "x": 1,
+    "y": 803,
     "w": 512,
     "h": 368
    },
@@ -242,8 +50,8 @@
   },
   "bld/townCenter/construct1": {
    "frame": {
-    "x": 1,
-    "y": 418,
+    "x": 514,
+    "y": 803,
     "w": 512,
     "h": 368
    },
@@ -266,8 +74,8 @@
   },
   "bld/townCenter/construct2": {
    "frame": {
-    "x": 514,
-    "y": 418,
+    "x": 1027,
+    "y": 803,
     "w": 512,
     "h": 368
    },
@@ -314,8 +122,8 @@
   },
   "bld/townCenter/feudal/done": {
    "frame": {
-    "x": 1027,
-    "y": 418,
+    "x": 1,
+    "y": 1172,
     "w": 512,
     "h": 368
    },
@@ -338,8 +146,8 @@
   },
   "bld/townCenter/imperial/done": {
    "frame": {
-    "x": 1,
-    "y": 787,
+    "x": 514,
+    "y": 1172,
     "w": 512,
     "h": 368
    },
@@ -359,6 +167,198 @@
     "x": 0.5,
     "y": 0.6033
    }
+  },
+  "bld/university/construct0": {
+   "frame": {
+    "x": 578,
+    "y": 1,
+    "w": 512,
+    "h": 384
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 512,
+    "h": 384
+   },
+   "sourceSize": {
+    "w": 512,
+    "h": 384
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6172
+   }
+  },
+  "bld/university/construct1": {
+   "frame": {
+    "x": 1091,
+    "y": 1,
+    "w": 512,
+    "h": 384
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 512,
+    "h": 384
+   },
+   "sourceSize": {
+    "w": 512,
+    "h": 384
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6172
+   }
+  },
+  "bld/university/construct2": {
+   "frame": {
+    "x": 1,
+    "y": 418,
+    "w": 512,
+    "h": 384
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 512,
+    "h": 384
+   },
+   "sourceSize": {
+    "w": 512,
+    "h": 384
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6172
+   }
+  },
+  "bld/university/done": {
+   "frame": {
+    "x": 514,
+    "y": 418,
+    "w": 512,
+    "h": 384
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 512,
+    "h": 384
+   },
+   "sourceSize": {
+    "w": 512,
+    "h": 384
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.6172
+   }
+  },
+  "bld/watchTower/construct0": {
+   "frame": {
+    "x": 1027,
+    "y": 1172,
+    "w": 128,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 204
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7941
+   }
+  },
+  "bld/watchTower/construct1": {
+   "frame": {
+    "x": 1156,
+    "y": 1172,
+    "w": 128,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 204
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7941
+   }
+  },
+  "bld/watchTower/construct2": {
+   "frame": {
+    "x": 1285,
+    "y": 1172,
+    "w": 128,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 204
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7941
+   }
+  },
+  "bld/watchTower/done": {
+   "frame": {
+    "x": 1414,
+    "y": 1172,
+    "w": 128,
+    "h": 204
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 128,
+    "h": 204
+   },
+   "sourceSize": {
+    "w": 128,
+    "h": 204
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.7941
+   }
   }
  },
  "meta": {
@@ -368,7 +368,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 2048,
-   "h": 1441
+   "h": 1541
   },
   "scale": 2,
   "bannerfall": {

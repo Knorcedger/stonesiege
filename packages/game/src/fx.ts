@@ -27,7 +27,7 @@ import {
 import { gameData } from '@bf/data';
 import type { GameAssets } from './assets';
 import {
-  ANIM_FPS, animFrameIndex, heroAccentFor, heroDrawScale, heroTintFor, unitRig,
+  ANIM_FPS, animFrameIndex, heroAccentFor, heroDrawScale, unitRig,
 } from './frames';
 import { GAIA_NEUTRAL_COLOR } from './recolor';
 import { HALF_H, HALF_W, tileToWorld } from './camera';
@@ -618,7 +618,6 @@ export class FxLayer {
     // Heroes keep their accent colors and larger draw scale as they fall: the corpse
     // must not pop back into rank-and-file art mid death animation.
     const heroScale = c.isBuilding ? 1 : heroDrawScale(c.defId);
-    if (!c.isBuilding) c.sprite.tint = heroTintFor(c.defId) ?? 0xffffff;
     const frame = this.assets.tryResolve(name, c.colorIdx, heroAccentFor(c.defId));
     if (!frame) return;
     c.sprite.texture = frame.texture;

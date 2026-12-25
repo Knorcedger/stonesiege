@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyEntityPalette, containsMask, hexToRgb, swapPalette, FALLBACK_MASK_PALETTE,
+  applyEntityPalette, containsMask, dyePixel, hexToRgb, swapPalette, FALLBACK_MASK_PALETTE,
   FALLBACK_PLAYER_COLOR_NAMES, FALLBACK_PLAYER_RAMPS, UNIT_CLOTH_RAMP, type Rgb,
 } from './recolor';
 
@@ -55,6 +55,37 @@ describe('player color accessibility names', () => {
     expect(FALLBACK_PLAYER_COLOR_NAMES).toEqual([
       'Blue', 'Red', 'Green', 'Yellow', 'Cyan', 'Purple', 'Gray', 'Orange',
     ]);
+  });
+});
+
+describe('hero dye on pre-rendered art', () => {
+  const WATER = hexToRgb('#4884A4');
+  const accent = { id: 'heroWallace', from: [], to: [WATER] };
+
+  it('colours grey mail at the same brightness', () => {
+    const [r, g, b] = dyePixel(90, 90, 92, WATER);
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
+    expect(Math.abs(r * 0.3 + g * 0.59 + b * 0.11 - 90)).toBeLessThan(4);
+  });
+
+  it('leaves skin, leather and a bay horse as they are', () => {
+    for (const natural of [[205, 145, 100], [96, 62, 30], [120, 76, 40]] as Rgb[]) {
+      expect(dyePixel(...natural, WATER)).toEqual(natural);
+    }
+  });
+
+  it('keeps most of the shine on bright steel', () => {
+    const [r, , b] = dyePixel(215, 218, 220, WATER);
+    expect(b - r).toBeLessThan(60);
+  });
+
+  it('never dyes ownership pixels', () => {
+    const data = px([255, 0, 255, 255], [153, 0, 153, 255], [90, 90, 92, 255]);
+    expect(applyEntityPalette(data, MASK, BLUE, accent, true)).toBe(true);
+    expect([...data.slice(0, 3)]).toEqual(BLUE[0]);
+    expect([...data.slice(4, 7)]).toEqual(BLUE[2]);
+    expect([...data.slice(8, 11)]).toEqual(dyePixel(90, 90, 92, WATER));
   });
 });
 

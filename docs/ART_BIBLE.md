@@ -148,10 +148,17 @@ contains masked frames. (Baked preserves the 3-tone shading; tinting would flatt
 Rules of use:
 - Author player-color areas with all three mask tones so the swap keeps the top-left
   light model (light on upper-left of the area, dark on lower-right / folds).
+- **Ownership is worn, never overlaid.** On HD units the mask covers a garment that is in the
+  render: a tunic, hood, habit, coat, kilt or caparison. `tools/hd-art/cloth.ts` finds that garment
+  by colour and keeps its folds by choosing the mask tone from its light. Rectangular sashes and
+  ribbons are not allowed. Figures are lifted whole from their sheets (`figures.ts`), and a pose
+  that swings or falls gets the canvas it needs (`padding.ts`), so nothing is cut at a cell edge.
 - Player color must cover **8–20%** of a unit's opaque pixels — enough to read team at
   1×, never the whole body. Assetgen asserts this range in a post-pass check; the
   assert reads the **per-defId override table in §9.4** (monk and owned animals sit
   deliberately below the default band).
+  HD units follow the garment instead: a villager's tunic is close to half of the figure, while
+  mounted archers show little more than saddle cloth and sleeves.
 - `gray` (idx 6) is deliberately lighter and cooler than the stone ramp; still, never
   place gray banners directly against `stonePale` without the 1 px outline between.
 
@@ -233,8 +240,8 @@ stays ordinary shallow water.
 Recipe: `waterLight` base; gravel bars laid on smooth value noise in the road's own earth
 tones (`dirtLight`/`dirtPale`, ~45% of the diamond) so the track reads as continuing under
 the water; ~26 px `waterBase`/`stoneLight` speckle; 4–5 stepping stones (`stonePale` crown,
-`stoneBase` shoulder, `waterBase` wet shadow, broken `highlight` ripple); three broken
-`highlight` current lines. Water still covers most of the tile: a crossing must never read
+`stoneBase` shoulder, `waterBase` wet shadow, broken `highlight` ripple); a few short
+`highlight` ripples at random places, never ruled lines that repeat from tile to tile. Water still covers most of the tile: a crossing must never read
 as dry ground standing in the middle of a river.
 
 #### Roads are ribbons, not tiles
@@ -737,11 +744,12 @@ These are drawn by the renderer, not assetgen, but must stay on-palette:
 - **Campaign heroes**: heroes alias a rank-and-file rig (`UnitDef.sprite`), and in the
   HD pack a hero and his militia are the same frames, so the renderer marks them
   instead of the atlas. Per hero, from `UnitDef.heroCloth` (a master-palette ramp,
-  light/mid/dark): the rig's cloth AND metal ramps are palette-swapped to it — which
-  of the two a rig uses depends on its tier, so both are needed — the sprite is
-  multiplied by the ramp's light tone, lifted to a `0xE8` peak and deepened by a
-  saturation exponent (the accent's only carrier on pre-rendered HD art), and the art
-  draws at 1.3×. The marker is a pair of stars in that same hero colour over a dark
+  light/mid/dark): on fallback pixel art the rig's cloth AND metal ramps are
+  palette-swapped to it (which of the two a rig uses depends on its tier); on
+  pre-rendered HD art the greys and muted cloth are dyed towards the ramp's light tone
+  at their own brightness, while skin, leather, wood, horse coats and most of the shine
+  on bright steel stay natural (`dyePixel` in `recolor.ts`). The sprite as a whole is
+  never tinted. The art draws at 1.3×. The marker is a pair of stars in that same hero colour over a dark
   rim with a `highlight` core — an eight-pointed star squashed onto the floor plane at
   the feet (its deep 0.28 inner radius is what keeps eight points spiky at marker size
   rather than closing into a disc), and a five-pointed star above the health bar —
