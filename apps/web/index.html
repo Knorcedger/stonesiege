@@ -9,6 +9,7 @@
     <title>StoneSiege</title>
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0b08; touch-action: none; }
+      html { scrollbar-color: #8a6414 transparent; }
       body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
       #app {
         --bf-safe-area-top: env(safe-area-inset-top, 0px);
@@ -25,10 +26,24 @@
         padding-left: var(--bf-safe-area-left);
       }
       canvas { display: block; }
+      .splash {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;
+        color: #dabe8d; font: 16px/1.4 "Alegreya Sans", "Trebuchet MS", sans-serif;
+      }
+      .splash svg { width: 72px; height: 72px; animation: splash 1.6s ease-in-out infinite; }
+      .splash strong { margin: 14px 0 2px; color: #e9c76a; font: 700 40px/1.1 "Cinzel", Georgia, serif; letter-spacing: 3px; }
+      @keyframes splash { 50% { opacity: .55; } }
+      @media (prefers-reduced-motion: reduce) { .splash svg { animation: none; } }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="splash" role="status">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h10v8.2L8 14.5 3 9.7z" fill="#2c1f12" stroke="#e6c04a" stroke-width=".9" stroke-linejoin="round"/><path d="M5.2 10V5.6h1.1v.9h1.1v-.9h1.2v.9h1.1v-.9h1.1V10z" fill="#e6c04a"/></svg>
+        <strong>StoneSiege</strong>
+        <span>Opening the gates…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

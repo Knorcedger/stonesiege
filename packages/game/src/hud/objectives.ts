@@ -327,10 +327,10 @@ const OBJ_CSS = `
   box-shadow:0 0 0 1px #1A1208; }
 .bf-obj-summary,.bf-obj-focus { border:0; color:inherit; font:inherit; cursor:pointer; }
 .bf-obj-summary { min-width:0; min-height:44px; padding:4px 7px 5px; text-align:left; background:transparent; }
-.bf-obj-position { display:block; color:#E6C04A; font-size:10px; line-height:1; letter-spacing:1px; }
-.bf-obj-current-text { display:block; margin-top:3px; color:#EFDDB5; font-size:12px;
+.bf-obj-position { display:block; color:#E6C04A; font-size:12px; line-height:1; letter-spacing:1px; }
+.bf-obj-current-text { display:block; margin-top:3px; color:#EFDDB5; font-size:14px;
   line-height:1.15; letter-spacing:0; overflow-wrap:anywhere; }
-.bf-obj-current-progress { display:block; margin-top:3px; color:#9BCB70; font-size:10px;
+.bf-obj-current-progress { display:block; margin-top:3px; color:#9BCB70; font-size:12px;
   line-height:1.1; overflow-wrap:anywhere; }
 .bf-obj-current-progress:empty { display:none; }
 .bf-obj-focus { display:none; box-sizing:border-box; width:44px; min-height:44px; padding:0;
@@ -353,7 +353,7 @@ const OBJ_CSS = `
    intent is kept in the panel's open flag, not in the DOM. */
 .bf-objectives.open.cramped .bf-obj-list { display:none; }
 .bf-obj-item { display:grid; grid-template-columns:15px minmax(0,1fr) auto; gap:5px; align-items:start;
-  padding:5px 3px; font-size:12px; line-height:1.25; color:#EFDDB5; border-left:2px solid transparent; }
+  padding:5px 3px; font-size:13px; line-height:1.25; color:#EFDDB5; border-left:2px solid transparent; }
 .bf-obj-item + .bf-obj-item { border-top:1px solid rgba(100,73,43,0.45); }
 .bf-obj-item .bf-obj-mark { width:14px; text-align:center; font-size:12px; }
 .bf-obj-item.current { border-left-color:#E6C04A; background:rgba(230,192,74,0.1); }
@@ -366,7 +366,7 @@ const OBJ_CSS = `
 .bf-obj-item.failed .bf-obj-mark { color:#C05B4E; }
 .bf-obj-progress { display:flex; flex-wrap:wrap; gap:3px; margin-top:4px; text-decoration:none; }
 .bf-obj-chip { padding:1px 5px; border:1px solid #64492B; border-radius:8px; color:#EFDDB5;
-  background:#1A1208; font-size:10px; white-space:nowrap; text-decoration:none; }
+  background:#1A1208; font-size:12px; white-space:nowrap; text-decoration:none; }
 .bf-obj-chip.done { color:#9BCB70; border-color:#527033; }
 .bf-obj-item.complete .bf-obj-chip { color:#8f8268; border-color:#46331F; }
 .bf-obj-fold { padding:0; list-style:none; }
@@ -378,7 +378,7 @@ const OBJ_CSS = `
   background:transparent; color:#B99A6B; font:12px/1.25 "Alegreya Sans","Trebuchet MS",sans-serif;
   text-align:left; cursor:pointer; }
 .bf-obj-resolved .bf-obj-mark { color:#E6C04A; }
-.bf-obj-chevron { color:#B99A6B; font-size:10px; text-align:center; }
+.bf-obj-chevron { color:#B99A6B; font-size:12px; text-align:center; }
 /* Revealed history is indented under the summary that owns it. */
 .bf-obj-item.folded { padding-left:16px; }
 .bf-obj-row-focus { box-sizing:border-box; width:44px; height:44px; padding:0; border:1px solid #8A6414; border-radius:3px;

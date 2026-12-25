@@ -9,6 +9,21 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - Crossbowmen, monks, archers and other troops no longer lose the top of their heads in some
   directions, soldiers stay the same size when they stop or strike, and a falling body or a raised
   weapon is no longer cut off at the edge of its picture.
+- Leaving a match no longer costs it: **Save & exit** is the main way out of the pause menu and only
+  leaves once the save is stored, with Resign beside it. A failed autosave, or an older save removed
+  to make room, is now announced, and a save that cannot be stored no longer deletes other matches.
+- Android and browser Back undo the topmost thing first (Help, building placement, an armed order,
+  the pause menu) and otherwise pause, instead of jumping out of what you were doing. Esc resumes a
+  paused match.
+- Sound comes back after a phone call or app switch on iOS.
+- The end screen keeps its buttons in view on phones while the statistics scroll.
+- Undo stays up for five seconds and other notices no longer replace it. Notices use unit and
+  building names instead of internal ids.
+- One trackpad swipe zooms one level instead of all of them, sideways scrolling no longer zooms, and
+  the map stops scrolling when the pointer leaves the window or the match is paused.
+- Browser shortcuts such as Cmd+S no longer move the map, and a slow mouse click is no longer taken
+  for a long press.
+- Menus, loading screens and the HUD keep clear of notches and rounded corners.
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs
@@ -62,6 +77,18 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Added
 
+- **Learn to play.** New players are offered the first Wallace chapter as the main title action.
+  Practice starts on Beginner until the first win, and a finished practice match offers Play again
+  and, after a defeat, an easier opponent.
+- **How to control**, in Help and in the pause menu, lists the touch gestures or the mouse and
+  keyboard controls for the device in use. Two one-time tips point out idle villagers and box
+  selection when they first matter. Help now pauses the match.
+- Touch: a ring and a light vibration show when a hold has registered, holding the soldier badge
+  selects the whole army, holding a button explains it, and ×5 queues five units per tap. Buttons are
+  at least 44 px, the text is larger, and the minimap is smaller in landscape and can be dragged.
+- Desktop: Shift adds to the selection, Ctrl+1 to 4 saves a group and 1 to 4 selects it, `.` finds
+  the next idle villager, `H` goes to the Town Center, and edge scrolling can be turned off. The
+  command that used the letter H now uses N.
 - Campaign heroes now stand out from the troops around them. William Wallace and every
   other named hero wear their own colour, draw noticeably larger, and carry their own
   star marker — one on the ground at their feet, one floating above them — plus a pip

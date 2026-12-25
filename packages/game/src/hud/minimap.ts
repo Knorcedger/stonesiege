@@ -25,6 +25,20 @@ const HERO_MARK = '#E6C04A';
 const PING_MS = 3000;
 const MOVE_MARKER_MS = 700;
 
+/**
+ * CSS downscales the canvas on phones, so pointer coordinates are mapped back
+ * into the fixed internal SIZE space before they are turned into tiles.
+ */
+export function minimapPixel(
+  clientX: number, clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+): { x: number; y: number } {
+  return {
+    x: (clientX - rect.left) * (rect.width > 0 ? SIZE / rect.width : 1),
+    y: (clientY - rect.top) * (rect.height > 0 ? SIZE / rect.height : 1),
+  };
+}
+
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -53,7 +67,11 @@ export class Minimap {
       `width:${SIZE}px;height:${SIZE}px;display:block;background:#14100a;` +
       'border:1px solid #1A1208;box-shadow:0 0 0 1px #8A6414, 0 0 0 3px #2C1F12;border-radius:3px;cursor:pointer;';
     slot.appendChild(this.canvas);
-    setGameTooltip(this.canvas, 'Left-click: center camera\nRight-click: move selected units');
+    setGameTooltip(
+      this.canvas,
+      'Map\nLeft-click or drag: move the camera\nRight-click: move selected units',
+      { ownHold: true },
+    );
     this.ctx = this.canvas.getContext('2d')!;
 
     const state = this.getState();
@@ -62,13 +80,19 @@ export class Minimap {
     this.terrainBase.height = state.map.height;
     this.bakeTerrain(state);
 
+    const tileAt = (ev: PointerEvent): { x: number; y: number } | null => {
+      const p = minimapPixel(ev.clientX, ev.clientY, this.canvas.getBoundingClientRect());
+      return this.pixelToTile(p.x, p.y);
+    };
+    // Pressing the map and sliding keeps the camera under the finger.
+    let dragPointer: number | null = null;
+    this.canvas.style.touchAction = 'none';
     this.canvas.addEventListener('pointerdown', (ev) => {
-      // CSS may downscale the canvas on narrow screens (media query) — map
-      // pointer coords back into the fixed internal SIZE space before inverting.
-      const rect = this.canvas.getBoundingClientRect();
-      const sx = rect.width > 0 ? SIZE / rect.width : 1;
-      const sy = rect.height > 0 ? SIZE / rect.height : 1;
-      const t = this.pixelToTile((ev.clientX - rect.left) * sx, (ev.clientY - rect.top) * sy);
+      const t = tileAt(ev);
+      if (ev.button === 0) {
+        dragPointer = ev.pointerId;
+        try { this.canvas.setPointerCapture(ev.pointerId); } catch { /* pointer already gone */ }
+      }
       if (t) {
         if (ev.button === 2) {
           if (this.onMove(t.x, t.y)) {
@@ -81,6 +105,16 @@ export class Minimap {
       ev.preventDefault();
       ev.stopPropagation();
     });
+    this.canvas.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== dragPointer) return;
+      const t = tileAt(ev);
+      if (t) this.onJump(t.x, t.y);
+    });
+    const endDrag = (ev: PointerEvent): void => {
+      if (ev.pointerId === dragPointer) dragPointer = null;
+    };
+    this.canvas.addEventListener('pointerup', endDrag);
+    this.canvas.addEventListener('pointercancel', endDrag);
     this.canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   }
 

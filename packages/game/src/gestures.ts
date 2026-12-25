@@ -111,7 +111,9 @@ function primary(state: GestureState): TrackedPointer | null {
 export function flushGestures(state: GestureState, now: number, cfg: GestureConfig = DEFAULT_GESTURE_CONFIG): Gesture[] {
   if (state.phase !== 'press') return [];
   const p = primary(state);
-  if (!p) return [];
+  // A mouse has its own buttons for what a hold means on touch. Letting a slow
+  // click turn into a long press armed attack-move instead of selecting.
+  if (!p || p.ptype === 'mouse') return [];
   if (now - p.t0 >= cfg.longPressMs) {
     state.phase = 'longpress';
     return [{ kind: 'longPress', x: p.x, y: p.y, ptype: p.ptype }];

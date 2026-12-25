@@ -19,7 +19,7 @@ import {
 import { applyAiProfile, attackNow, createBot, type Bot } from '@bf/ai';
 import { loadAssets } from './assets';
 import {
-  centroidTile, idleUnits, isTownBellSeeking, liveGroupIds, nextOwnedCompletedBuilding,
+  allMilitaryIds, centroidTile, idleUnits, isTownBellSeeking, liveGroupIds, nextOwnedCompletedBuilding,
   sameIdSet, type IdleCategory,
 } from './selectionTools';
 import { placementGhostFrames } from './frames';
@@ -63,13 +63,17 @@ import {
   campaignEpilogueDue, completeScenario, loadProgress, saveProgress,
 } from './campaign/progress';
 import { chapterAftermathPage } from './campaign/aftermath';
+import { backAction } from './backNavigation';
+import { easierPractice, loadFirstRun, markTipSeen, nextFirstRunTip, recordPracticeWin } from './firstRun';
+import { firstRunTipText } from './hud/controlsHelp';
+import { isCoarsePointer } from './pointer';
 import { setNavHint } from './screens/nav';
 import { getSettings } from './settings';
 import { activeArtworkMode } from './developerTools';
 import { NATIVE_BACK_EVENT, NATIVE_PAUSE_EVENT } from './nativeEvents';
 import {
   campaignSlot, clearSnapshot, hasSnapshot, loadSnapshot, PRACTICE_SLOT,
-  replaySnapshotIncrementally, saveSnapshot, scenarioFingerprint, type SaveSlot,
+  replaySnapshotIncrementally, saveSnapshotDetailed, scenarioFingerprint, type SaveSlot,
   SNAPSHOT_VERSION, trySerialize, type CommandLog, type MatchSnapshot,
 } from './persist';
 import { artworkLoadingStage, MatchLoadingScreen, withTimeout } from './loadingScreen';
@@ -83,6 +87,9 @@ const PLACE_NEEDS_VISIBILITY = 0xc29422;
 const AUTOSAVE_TICKS = 300;
 /** Trigger-driven camera pan duration (ms). */
 const PAN_MS = 750;
+/** One-time tips wait for the opening to settle, then are looked at this often (ticks). */
+const FIRST_TIP_TICK = 100;
+const TIP_CHECK_TICKS = 20;
 const SHOWCASE_SCENARIO_ID = 'showcase-citadel';
 
 /** Put every staged farmer to work before the first rendered frame. */
@@ -639,6 +646,16 @@ async function bootGame(
     }
     return idleCountsCache;
   };
+  let armyTick = -1;
+  let army: EntityId[] = [];
+  const getArmy = (): EntityId[] => {
+    const st = getState();
+    if (st.tick !== armyTick) {
+      armyTick = st.tick;
+      army = allMilitaryIds(st, humanPlayer);
+    }
+    return army;
+  };
   const cycleIdle = (cat: IdleCategory): void => {
     const list = idleUnits(getState(), humanPlayer, cat);
     if (list.length === 0) return;
@@ -757,9 +774,18 @@ async function bootGame(
       if (aftermath) overlays.showAftermath(aftermath, showStats);
       else showStats();
     } else {
+      if (victory) recordPracticeWin();
+      const setup = plan.setup ?? DEFAULT_PRACTICE_SETUP;
+      const easier = victory ? null : easierPractice(setup);
       overlays.showEndScreen(victory, summary, {
         buttons: [
-          { label: 'Return to Title', onClick: () => reloadTo(null) },
+          { label: 'Play again', onClick: () => reloadTo({ kind: 'startPractice', setup }) },
+          ...(easier ? [{
+            label: setup.opponents.length > 1 ? 'Try easier opponents' : 'Try an easier opponent',
+            ghost: true,
+            onClick: () => reloadTo({ kind: 'startPractice', setup: easier }),
+          }] : []),
+          { label: 'Return to Title', ghost: true, onClick: () => reloadTo(null) },
           { label: 'Continue watching', ghost: true, dismiss: true },
         ],
       });
@@ -870,17 +896,19 @@ async function bootGame(
   // (the pause overlay's autosave line); never read by the sim.
   let lastSavedAt: number | null = null;
   let wasPausedLastFrame = false;
-  const saveMatch = (): void => {
+  let saveFailed = false;
+  /** False when the match exists only in memory because the device refused it. */
+  const saveMatch = (): boolean => {
     const st = getState();
-    if (endShown || st.finished) return;
+    if (endShown || st.finished) return true;
     // Every pause path asks for a save, and a paused sim cannot change: one
     // stored snapshot per tick is all any of them can produce.
-    if (lastSavedAt !== null && st.tick === lastSavedTick) return;
+    if (lastSavedAt !== null && !saveFailed && st.tick === lastSavedTick) return true;
     const serialized = trySerialize(game);
     const withBlob = serialized !== undefined ? { serialized } : {};
-    let stored = false;
+    let result: ReturnType<typeof saveSnapshotDetailed> = { stored: false, evicted: [] };
     if (plan.mode === 'scenario' && meta) {
-      stored = saveSnapshot({
+      result = saveSnapshotDetailed({
         version: SNAPSHOT_VERSION, mode: 'scenario', scenarioId: meta.id,
         // content stamp: the resume is only valid against identical authored
         // def + game data ('' can never match, degrading to "no resume")
@@ -890,7 +918,7 @@ async function bootGame(
         tallies: copyTallies(tallies), resourceMemory: resourceMemory.snapshot(), ...withBlob,
       });
     } else if (plan.setup) {
-      stored = saveSnapshot({
+      result = saveSnapshotDetailed({
         version: SNAPSHOT_VERSION, mode: 'practice', config, setup: plan.setup,
         tick: st.tick, log: commandLog, tallies: copyTallies(tallies),
         analyticsMatchId: matchId,
@@ -898,13 +926,27 @@ async function bootGame(
       });
     }
     lastSavedTick = st.tick;
-    if (stored) lastSavedAt = Date.now();
+    if (result.stored) lastSavedAt = Date.now();
+    // Said once when saving stops working, not every 15 seconds; the pause
+    // menu keeps showing it for as long as it lasts.
+    if (!result.stored && !saveFailed) {
+      hud.showUndoToast('Autosave failed: this device could not store the match', null);
+    }
+    saveFailed = !result.stored;
+    if (result.evicted.length > 0) {
+      hud.showUndoToast(
+        `To make room, an older save was removed: ${result.evicted.map((save) => save.label).join(', ')}`,
+        null,
+      );
+    }
+    return result.stored;
   };
   const onVisibility = (): void => {
     if (document.hidden) saveMatch();
   };
   document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('pagehide', saveMatch);
+  const onPageHide = (): void => { saveMatch(); };
+  window.addEventListener('pagehide', onPageHide);
   // Native lifecycle delivery is more reliable than waiting for WebView
   // visibility alone. Back pauses instead of exiting or abandoning a match.
   const onNativePause = (): void => {
@@ -913,8 +955,20 @@ async function bootGame(
   };
   const onNativeBack = (event: Event): void => {
     event.preventDefault();
-    loop.pause(false);
-    saveMatch();
+    switch (backAction({
+      endScreen: overlays.pageOpen, help: hud.helpOpen, paused: loop.paused,
+      placing: placement !== null, armed: armedVerb !== null,
+    })) {
+      case 'endScreen': overlays.activatePrimary(); break;
+      case 'closeHelp': hud.closeHelp(); break;
+      case 'resume': loop.resume(); break;
+      case 'cancelPlacement': cancelPlacement(); break;
+      case 'clearArmedVerb': armedVerb = null; break;
+      case 'pause':
+        loop.pause(false);
+        saveMatch();
+        break;
+    }
   };
   window.addEventListener(NATIVE_PAUSE_EVENT, onNativePause);
   window.addEventListener(NATIVE_BACK_EVENT, onNativeBack);
@@ -1208,8 +1262,23 @@ async function bootGame(
     // the end screen's Return to Title performs
     returnToTitle: () => reloadTo(meta ? { kind: 'scenarioList', campaignId: meta.campaign } : null),
     getLastSaveTime: () => lastSavedAt,
+    getSaveProblem: () => (saveFailed
+      ? 'The last autosave failed: this device could not store the match.' : null),
+    saveAndExit: () => {
+      if (!saveMatch()) return false;
+      reloadTo(null);
+      return true;
+    },
+    exitWithoutSaving: () => reloadTo(null),
     getIdleCounts,
     cycleIdle,
+    getSoldierCount: () => getArmy().length,
+    selectAllMilitary: () => {
+      const ids = getArmy();
+      if (ids.length === 0) return;
+      setSelection(ids.slice());
+      hud.showUndoToast(ids.length === 1 ? 'Selected your only soldier' : `Selected all ${ids.length} soldiers`, null);
+    },
     focusBuilding,
     getGroupCounts,
     saveGroup,
@@ -1320,6 +1389,12 @@ async function bootGame(
     clearArmedVerb: () => { armedVerb = null; },
     getFormation: () => formation,
     togglePause: () => loop.togglePause(),
+    isPaused: () => loop.paused,
+    resume: () => loop.resume(),
+    saveGroup,
+    selectGroup,
+    cycleIdle,
+    focusBuilding,
     showToast: (label) => hud.showUndoToast(label, null),
   };
   const input = new InputController(app.canvas, bandOverlay, inputHost);
@@ -1404,6 +1479,25 @@ async function bootGame(
   // initial fog
   fog.update(getState().players[humanPlayer]?.visibility ?? new Uint8Array(0));
 
+  // ------------------------------------------------------------ one-time tips
+  const seenTips = new Set(loadFirstRun().tipsSeen);
+  let lastTipCheckTick = 0;
+  const offerFirstRunTip = (tick: number): void => {
+    if (tick < FIRST_TIP_TICK || tick - lastTipCheckTick < TIP_CHECK_TICKS) return;
+    lastTipCheckTick = tick;
+    if (loop.paused || endShown || placement || hud.coachTipOpen || meta?.id === SHOWCASE_SCENARIO_ID) return;
+    // A chapter opens by asking for one thing; tips wait until that is done.
+    const chapterSteps = objectivesPanel?.model.items() ?? [];
+    if (chapterSteps.length > 0 && !chapterSteps.some((step) => step.state === 'complete')) return;
+    const tip = nextFirstRunTip(
+      { idleVillagers: getIdleCounts().villager, soldiers: getArmy().length }, seenTips,
+    );
+    if (!tip) return;
+    seenTips.add(tip);
+    markTipSeen(tip);
+    hud.showCoachTip(firstRunTipText(tip, isCoarsePointer()), tip === 'idleVillager' ? 'villager' : null);
+  };
+
   // --------------------------------------------------------------- main loop
   app.ticker.add(() => {
     const dt = app.ticker.deltaMS;
@@ -1449,6 +1543,7 @@ async function bootGame(
     if (placement) refreshGhost();
     assets.flushColorPages();
     hud.update();
+    offerFirstRunTip(st.tick);
     refreshObjectiveProgress(st.tick);
     objectivesPanel?.update();
     const objectiveTarget = objectivesPanel?.currentTarget ?? null;

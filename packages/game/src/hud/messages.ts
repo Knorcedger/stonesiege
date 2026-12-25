@@ -117,7 +117,7 @@ const MSG_CSS = `
 }
 .bf-msg-speaker { font-size:13px; color:#E6C04A; letter-spacing:1px; margin:0 0 2px; }
 .bf-msg-text { font-size:15px; line-height:1.35; color:#EFDDB5; margin:0; }
-.bf-msg-hint { font-size:10px; color:#B99A6B; text-align:right; margin:4px 0 0; }
+.bf-msg-hint { font-size:12px; color:#B99A6B; text-align:right; margin:4px 0 0; }
 `;
 
 /** Everything the banner needs to place itself, all root-relative px. */

@@ -10,6 +10,7 @@
 
 import type { MatchSummary } from './summary';
 import { AGE_LABEL } from './cardModel';
+import { trapFocus } from './focusTrap';
 import { HUD_LAYER, HUD_TOP_BAR_BOTTOM_VAR, TOP_BAR_CLEAR_PX } from './layout';
 
 const OVERLAY_CSS = `
@@ -38,41 +39,47 @@ const OVERLAY_CSS = `
   background:rgba(10,8,5,0.82); pointer-events:auto; z-index:${HUD_LAYER.endScreen};
   font-family:"Alegreya Sans","Trebuchet MS",sans-serif; }
 .bf-end.show { display:flex; }
-.bf-end-panel { width:min(520px, 88%); max-height:92%; overflow-y:auto; padding:24px 26px 20px;
+/* A fixed header and footer around a scrolling report: the way onwards is on
+   screen from the first moment, however short the phone. */
+.bf-end-panel { display:flex; flex-direction:column; width:min(760px, 94%); max-height:94%; padding:22px 26px 18px;
   box-sizing:border-box; text-align:center; color:#EFDDB5;
   background:linear-gradient(#3a2a18,#2C1F12); border:2px solid #1A1208; border-radius:6px;
   box-shadow:0 0 0 1px #8A6414 inset, 0 0 0 3px #64492B inset, 0 12px 40px rgba(0,0,0,0.65); }
 .bf-end-title { font-family:"Cinzel","Georgia",serif; font-weight:700; font-size:44px; line-height:1.05;
-  margin:0 0 4px; letter-spacing:2px; text-shadow:2px 2px 0 #1A1208; }
+  flex:none; margin:0 0 4px; letter-spacing:2px; text-shadow:2px 2px 0 #1A1208; }
 .bf-end-title.victory { color:#E6C04A; }
 .bf-end-title.defeat { color:#C05B4E; }
-.bf-end-sub { font-size:14px; color:#B99A6B; margin:0 0 16px; }
-.bf-end-time { font-family:"Alegreya Sans","Trebuchet MS",sans-serif; font-variant-numeric:tabular-nums; font-size:24px; color:#EFDDB5; margin:0 0 14px; }
-.bf-end-stats { display:grid; grid-template-columns:1fr auto; gap:3px 24px; text-align:left;
-  font-size:15px; margin:0 auto 18px; max-width:390px; }
-.bf-end-stats h3 { grid-column:1 / -1; margin:9px 0 2px; padding-bottom:3px; color:#DABE8D;
+.bf-end-sub { flex:none; font-size:15px; color:#DABE8D; margin:0 0 14px; }
+.bf-end-sub .bf-num { white-space:nowrap; font-variant-numeric:tabular-nums; color:#EFDDB5; }
+.bf-end-stats { flex:0 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px 28px; text-align:left; font-size:15px; }
+.bf-end-section { display:grid; grid-template-columns:1fr auto; gap:3px 12px; align-content:start; }
+.bf-end-stats h3 { grid-column:1 / -1; margin:0 0 2px; padding-bottom:3px; color:#DABE8D;
   border-bottom:1px solid #64492B; font-size:14px; font-weight:500; letter-spacing:1px; text-transform:uppercase; }
-.bf-end-stats h3:first-child { margin-top:0; }
 .bf-end-stats .bf-num { font-family:"Alegreya Sans","Trebuchet MS",sans-serif; font-variant-numeric:tabular-nums; font-size:16px; text-align:right; color:#E6C04A; }
 .bf-end-btn { display:block; width:100%; margin:8px 0 0; padding:11px 0; font-family:inherit; font-size:18px;
   color:#1A1208; background:linear-gradient(#EFDDB5,#DABE8D); border:1px solid #B99A6B; border-radius:4px;
   box-shadow:0 2px 0 #8A6414; cursor:pointer; letter-spacing:1px; }
 .bf-end-btn:hover { background:linear-gradient(#F7EBCB,#E4CBA0); }
 .bf-end-btn:active { transform:translateY(1px); box-shadow:0 1px 0 #8A6414; }
+.bf-end-btn:focus-visible { outline:3px solid #FFE98A; outline-offset:2px; }
+.bf-end-actions { flex:none; display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+.bf-end-actions .bf-end-btn { flex:1 1 160px; width:auto; min-height:44px; margin:0; padding:9px 12px; }
+.bf-end-actions .bf-end-btn.primary { flex-basis:100%; }
 .bf-end-btn.ghost { background:none; color:#DABE8D; border-color:#64492B; box-shadow:none; }
 /* Aftermath page. Wider and left-aligned where the end screen is narrow and
    centred: this is prose to be read, not a scoreboard to be scanned. */
 .bf-after-panel { width:min(600px, 92%); max-height:92%; overflow-y:auto; box-sizing:border-box;
   text-align:left; color:#EFDDB5; background:linear-gradient(#3a2a18,#2C1F12);
-  border:2px solid #1A1208; border-radius:6px;
-  box-shadow:0 0 0 1px #8A6414 inset, 0 0 0 3px #64492B inset, 0 12px 40px rgba(0,0,0,0.65); }
+  border:2px solid #64492B; border-radius:6px;
+  box-shadow:0 0 0 1px #8A6414, 0 0 0 3px #1A1208, 0 12px 40px rgba(0,0,0,0.65); }
 .bf-after-art { position:relative; overflow:hidden; aspect-ratio:16/6; background:#16100a;
   border-bottom:1px solid #8A6414; }
 .bf-after-art img { display:block; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
 .bf-after-art::after { content:""; position:absolute; inset:0; pointer-events:none;
   background:linear-gradient(rgba(16,10,5,0) 30%, rgba(16,10,5,.78) 72%, #2C1F12); }
 .bf-after-head { position:absolute; left:22px; right:22px; bottom:10px; z-index:1; }
-.bf-after-kicker { display:block; font-size:11px; letter-spacing:1.3px; text-transform:uppercase;
+.bf-after-kicker { display:block; font-size:12px; letter-spacing:1.3px; text-transform:uppercase;
   color:#E6C04A; text-shadow:0 1px 4px #0b0703; }
 .bf-after-title { margin:2px 0 0; font-family:"Cinzel","Georgia",serif; font-weight:700; font-size:26px;
   line-height:1.1; color:#F4E7C6; text-shadow:0 2px 6px #0b0703, 0 0 18px rgba(0,0,0,.7); }
@@ -82,14 +89,25 @@ const OVERLAY_CSS = `
   border-radius:0 4px 4px 0; background:rgba(16,10,5,.36); }
 .bf-after-quote p { margin:0; font-family:"Cinzel","Georgia",serif; font-size:14px; font-style:italic;
   line-height:1.5; color:#F4E7C6; }
-.bf-after-quote cite { display:block; margin-top:7px; font-size:11px; font-style:normal; color:#B99A6B; }
+.bf-after-quote cite { display:block; margin-top:7px; font-size:13px; font-style:normal; color:#B99A6B; }
 .bf-after-note { margin:2px 0 0; padding:9px 12px; border-radius:4px; background:rgba(16,10,5,.3);
-  font-size:12px; line-height:1.45; color:#9C8A6B; }
+  font-size:13px; line-height:1.45; color:#B99A6B; }
 /* Sticky inside the panel's own scroll: the aftermath runs long, and Continue
    has to stay reachable without scrolling to the end of the prose first. */
 .bf-after-actions { position:sticky; bottom:0; padding:10px 24px 18px;
   background:linear-gradient(rgba(44,31,18,0), #2C1F12 30%); }
+@media (max-width:520px) {
+  .bf-end-panel { padding:16px 16px 14px; }
+  .bf-end-title { font-size:36px; }
+}
 @media (max-height:520px) and (orientation:landscape) {
+  .bf-end-panel { width:min(800px, 96%); max-height:96%; padding:12px 20px; }
+  .bf-end-title { font-size:28px; }
+  .bf-end-sub { margin-bottom:8px; }
+  .bf-end-stats { font-size:14px; gap:8px 24px; }
+  .bf-end-stats .bf-num { font-size:14px; }
+  .bf-end-actions { margin-top:10px; gap:8px; }
+  .bf-end-actions .bf-end-btn, .bf-end-actions .bf-end-btn.primary { flex:1 1 0; font-size:16px; letter-spacing:.3px; }
   .bf-after-art { aspect-ratio:16/4; }
   .bf-after-body { padding-top:12px; font-size:14px; }
 }
@@ -113,6 +131,8 @@ export class Overlays {
   private storyScreen!: HTMLDivElement;
   private endShown = false;
   private aftermathShown = false;
+  /** The main way onwards from whichever full-screen page is up. */
+  private primaryBtn: HTMLButtonElement | null = null;
 
   constructor(root: HTMLElement) {
     if (!document.getElementById('bf-overlay-style')) {
@@ -149,6 +169,33 @@ export class Overlays {
     this.storyScreen = document.createElement('div');
     this.storyScreen.className = 'bf-end';
     this.el.appendChild(this.storyScreen);
+    for (const page of [this.endScreen, this.storyScreen]) {
+      page.setAttribute('role', 'dialog');
+      page.setAttribute('aria-modal', 'true');
+      trapFocus(page);
+    }
+  }
+
+  /** True while the aftermath or the end screen covers the match. */
+  get pageOpen(): boolean {
+    return this.primaryBtn !== null;
+  }
+
+  /** Take the main way onwards, as if it had been tapped (Android Back). */
+  activatePrimary(): void {
+    this.primaryBtn?.click();
+  }
+
+  private openPage(page: HTMLDivElement, label: string, primary: HTMLButtonElement | null): void {
+    page.setAttribute('aria-label', label);
+    page.classList.add('show');
+    this.primaryBtn = primary;
+    primary?.focus({ preventScroll: true });
+  }
+
+  private closePage(page: HTMLDivElement): void {
+    page.classList.remove('show');
+    this.primaryBtn = null;
   }
 
   destroy(): void {
@@ -287,14 +334,14 @@ export class Overlays {
     // One exit, and it opens the statistics panel underneath.
     btn.textContent = 'Continue';
     btn.addEventListener('click', () => {
-      this.storyScreen.classList.remove('show');
+      this.closePage(this.storyScreen);
       onContinue();
     }, { once: true });
     actions.appendChild(btn);
     panel.appendChild(actions);
 
     this.storyScreen.appendChild(panel);
-    this.storyScreen.classList.add('show');
+    this.openPage(this.storyScreen, page.title, btn);
   }
 
   /**
@@ -326,16 +373,25 @@ export class Overlays {
     sub.textContent = opts.sub ?? (victory
       ? 'Your banner flies over the field.'
       : 'Your banner has fallen.');
-    const time = document.createElement('p');
-    time.className = 'bf-end-time';
+    const time = document.createElement('span');
+    time.className = 'bf-num';
     time.textContent = `Match time ${summary.timeText}`;
+    sub.append(' · ', time);
 
     const stats = document.createElement('div');
     stats.className = 'bf-end-stats';
+    // Focusable so the report can be scrolled from a keyboard.
+    stats.tabIndex = 0;
+    stats.setAttribute('aria-label', 'Match report');
+    stats.setAttribute('role', 'group');
+    let box = stats;
     const section = (label: string): void => {
+      box = document.createElement('div');
+      box.className = 'bf-end-section';
+      stats.appendChild(box);
       const h = document.createElement('h3');
       h.textContent = label;
-      stats.appendChild(h);
+      box.appendChild(h);
     };
     const row = (label: string, value: string): void => {
       const l = document.createElement('span');
@@ -343,7 +399,7 @@ export class Overlays {
       const v = document.createElement('span');
       v.className = 'bf-num';
       v.textContent = value;
-      stats.append(l, v);
+      box.append(l, v);
     };
     const count = (value: number): string => Math.round(value).toLocaleString('en-US');
 
@@ -368,18 +424,22 @@ export class Overlays {
     row('Units standing', String(summary.unitsAlive));
     row('Buildings standing', String(summary.buildingsAlive));
 
-    panel.append(title, sub, time, stats);
+    const actions = document.createElement('div');
+    actions.className = 'bf-end-actions';
+    panel.append(title, sub, stats, actions);
+    let primary: HTMLButtonElement | null = null;
     for (const b of opts.buttons) {
       const btn = document.createElement('button');
-      btn.className = `bf-end-btn${b.ghost ? ' ghost' : ''}`;
+      btn.className = `bf-end-btn ${b.ghost ? 'ghost' : 'primary'}`;
+      primary ??= btn;
       btn.textContent = b.label;
       btn.addEventListener('click', () => {
-        if (b.dismiss) this.endScreen.classList.remove('show');
+        if (b.dismiss) this.closePage(this.endScreen);
         b.onClick?.();
       });
-      panel.appendChild(btn);
+      actions.appendChild(btn);
     }
     this.endScreen.appendChild(panel);
-    this.endScreen.classList.add('show');
+    this.openPage(this.endScreen, title.textContent, primary);
   }
 }
