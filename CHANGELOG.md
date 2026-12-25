@@ -34,6 +34,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Changed
 
+- Fields, dirt, sand and snow now meet grass along worn, wandering edges, where whole patches
+  used to end in a ruler-straight line.
 - Soldiers and villagers wear their owner's colour as clothing: tunics, hoods, habits, coats and kilts
   take the dye, with folds and shadows, in place of a flat ribbon across the chest.
 - Campaign heroes keep natural faces, leather and horses. Their own colour now sits on their mail and

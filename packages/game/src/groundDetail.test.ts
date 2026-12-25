@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameMap, TerrainId } from '@bf/sim/types';
 import {
-  SHADOW_REACH, SHADOW_SQUASH, castShadowTransform, detailAt, groundTint, shoreDistance, surfaceVariant,
+  SHADOW_REACH, SHADOW_SQUASH, castShadowTransform, detailAt, groundTint, shoreDistance, surfaceVariant, wornGround,
 } from './groundDetail';
 import { FOG_RES, smoothFog } from './fog';
 
@@ -89,5 +89,37 @@ describe('smoothFog', () => {
     const edge = soft[row + 6 * FOG_RES];
     expect(edge).toBeGreaterThan(60);
     expect(edge).toBeLessThan(195);
+  });
+});
+
+describe('wornGround', () => {
+  const SIZE = 40;
+  const ids = ['grass', 'dirt', 'water', 'road'] as TerrainId[];
+  const field = (at: (x: number, y: number) => number): GameMap => ({
+    width: SIZE, height: SIZE, terrainIds: ids,
+    terrain: Uint8Array.from({ length: SIZE * SIZE }, (_, i) => at(i % SIZE, Math.floor(i / SIZE))),
+  }) as GameMap;
+
+  it('breaks up a ruled border without changing the sim map', () => {
+    const map = field((x) => (x < 20 ? 0 : 1));
+    const before = map.terrain.slice();
+    const drawn = wornGround(map);
+    expect(map.terrain).toEqual(before);
+    const border = Array.from({ length: SIZE }, (_, y) => {
+      const row = drawn.terrain.slice(y * SIZE, (y + 1) * SIZE);
+      return row.indexOf(1);
+    });
+    expect(new Set(border).size).toBeGreaterThan(3);
+    for (const x of border) expect(Math.abs(x - 20)).toBeLessThanOrEqual(5);
+    expect(wornGround(map).terrain).toEqual(drawn.terrain);
+  });
+
+  it('keeps water, roads and the ground beside water exactly where they are', () => {
+    const map = field((x, y) => (y === 5 ? 3 : x < 18 ? 0 : x < 20 ? 2 : 1));
+    const drawn = wornGround(map);
+    map.terrain.forEach((id, i) => {
+      const x = i % SIZE;
+      if (id >= 2 || (x >= 16 && x < 22)) expect(drawn.terrain[i], `tile ${i}`).toBe(id);
+    });
   });
 });

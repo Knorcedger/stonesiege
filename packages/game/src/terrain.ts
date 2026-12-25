@@ -3,18 +3,19 @@
 // (`terr/<hi>_<lo>/<edge>/<variant>`). Only dirty chunks rebake; offscreen chunks
 // are LRU-evicted to bound GPU memory.
 //
-// Two presentation-only rules run on top of the sim terrain (the sim map, the
+// Three presentation-only rules run on top of the sim terrain (the sim map, the
 // minimap and pathing never see them): a road is drawn as a ribbon lying on the
 // ground around it, picked per run direction and joint so the track threads and
-// meanders from tile to tile, and a shallows band carrying a route across a
-// channel draws as `ford` — a stony bed under the water — so a player following a
-// road to a river can see where it is crossable.
+// meanders from tile to tile; borders between ordinary grounds wander (`wornGround`);
+// and a shallows band carrying a route across a channel draws as `ford` — a stony
+// bed under the water — so a player following a road to a river can see where it
+// is crossable.
 
 import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js';
 import type { GameMap } from '@bf/sim/types';
 import { HALF_H, HALF_W } from './camera';
 import type { GameAssets } from './assets';
-import { createGroundTint, detailAt, paintDetail, surfaceVariant, tileHash } from './groundDetail';
+import { createGroundTint, detailAt, paintDetail, surfaceVariant, tileHash, wornGround } from './groundDetail';
 import { WaterLayer } from './water';
 
 export const CHUNK_TILES = 16;
@@ -288,12 +289,16 @@ export class TerrainLayer {
   private chunksY: number;
   private fords: Set<number>;
   private water: WaterLayer | null;
+  /** The map as drawn; see `wornGround`. */
+  private map: GameMap;
 
   constructor(
     private renderer: Renderer,
     private assets: GameAssets,
-    private map: GameMap,
+    map: GameMap,
   ) {
+    this.map = wornGround(map);
+    map = this.map;
     this.chunksX = Math.ceil(map.width / CHUNK_TILES);
     this.chunksY = Math.ceil(map.height / CHUNK_TILES);
     this.fords = fordTiles(map);

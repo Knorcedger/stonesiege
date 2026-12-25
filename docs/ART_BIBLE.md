@@ -244,6 +244,13 @@ the water; ~26 px `waterBase`/`stoneLight` speckle; 4–5 stepping stones (`ston
 `highlight` ripples at random places, never ruled lines that repeat from tile to tile. Water still covers most of the tile: a crossing must never read
 as dry ground standing in the middle of a river.
 
+#### Ground borders wander
+
+Borders between grass, dirt, sand, snow and farmland are drawn a few tiles off the authored line,
+by smooth noise (`wornGround` in `groundDetail.ts`), so a rectangular patch never shows a ruled
+edge. Water, cliffs and roads keep their exact tiles, as does ground within two tiles of water or a
+cliff. The sim map, minimap, placement and pathing are untouched.
+
 #### Roads are ribbons, not tiles
 
 Every road frame is **transparent past the track's own edge**, and the renderer paints the

@@ -40,6 +40,47 @@ export function groundNoise(x: number, y: number, cell: number, salt: number): n
   return top + (low - top) * fy;
 }
 
+/** Ordinary grounds whose shared borders may wander: all walk and build alike. */
+const SOFT_GROUND = new Set(['grass', 'dirt', 'sand', 'snow', 'farmland']);
+/** Borders this close to water or a cliff stay put, so banks and beaches keep their shape. */
+const FIRM_REACH = 2;
+
+/**
+ * The map as it is DRAWN: borders between ordinary grounds wander by a few tiles where
+ * the author or generator ruled them straight. Each tile borrows the ground found a small,
+ * smoothly varying step away. Water, cliffs and roads keep their exact
+ * tiles, and the sim map is never touched.
+ */
+export function wornGround(map: GameMap): GameMap {
+  const { width, height, terrainIds } = map;
+  const kinds = terrainIds.map((id) => (SOFT_GROUND.has(id) ? 1 : id === 'road' ? 0 : -1));
+  if (kinds.filter((kind) => kind === 1).length < 2) return map;
+  const terrain = map.terrain.slice();
+  const nearFirm = (x: number, y: number): boolean => {
+    for (let ny = Math.max(0, y - FIRM_REACH); ny <= Math.min(height - 1, y + FIRM_REACH); ny++) {
+      for (let nx = Math.max(0, x - FIRM_REACH); nx <= Math.min(width - 1, x + FIRM_REACH); nx++) {
+        if (kinds[map.terrain[ny * width + nx]] === -1) return true;
+      }
+    }
+    return false;
+  };
+  const step = (x: number, y: number, salt: number): number => Math.round(
+    (groundNoise(x, y, 6, salt) - 0.5) * 7 + (groundNoise(x, y, 2, salt + 1) - 0.5) * 2.5,
+  );
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const here = map.terrain[y * width + x];
+      if (kinds[here] !== 1) continue;
+      const sx = Math.min(width - 1, Math.max(0, x + step(x, y, 211)));
+      const sy = Math.min(height - 1, Math.max(0, y + step(x, y, 223)));
+      const there = map.terrain[sy * width + sx];
+      if (there === here || kinds[there] !== 1 || nearFirm(x, y)) continue;
+      terrain[y * width + x] = there;
+    }
+  }
+  return { ...map, terrain };
+}
+
 const WATER = new Set(['water', 'shallows']);
 /** Water is at its deepest colour this many tiles from the nearest bank. */
 const DEEP_AT = 6;
