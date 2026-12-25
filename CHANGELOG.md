@@ -22,6 +22,9 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - One enemy scout no longer sends the whole village into hiding. Only the villager it hits runs, and
   the general alarm needs at least two enemy soldiers nearby. Villagers who find the shelter full
   return to work instead of forgetting their job.
+- Sending villagers to a resource you remember under the fog works even if it has been used up since.
+  They walk there and take the next one of the same kind close by, or stop at the spot if there is
+  none. Before, they ignored the order. Rally points on remembered resources behave the same way.
 
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every

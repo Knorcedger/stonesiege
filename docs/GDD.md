@@ -70,7 +70,9 @@ No naval/docks in v1 (roadmap).
 ground / a resource / an enemy to set it (shown as a flag; tap the flag control to clear).
 Newly produced units walk to the rally. A rally on a **resource auto-tasks new villagers to
 gather it** (the classic TC-rally-onto-berries loop); a rally on an **enemy unit or building
-sends new military out on attack-move** toward it. With no rally set, new units step just
+sends new military out on attack-move** toward it. Orders and rallies onto a resource remembered
+under the fog never reveal that it is gone: workers walk there, then take the nearest one of the
+same kind, or stop on the spot. With no rally set, new units step just
 outside the building's footprint and idle there.
 
 ## Units (v1 roster) — line upgrades like AoE2

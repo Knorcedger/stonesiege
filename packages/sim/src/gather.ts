@@ -20,7 +20,7 @@
 import { gameData } from '@bf/data';
 import type { GatherTask } from '@bf/data';
 import { FP, GAIA, TICKS_PER_SECOND } from './types';
-import type { Command, Entity, EntityId, PlayerId, ResourceType, SimEvent } from './types';
+import type { Command, Entity, EntityId, PlayerId, RememberedResourceSpot, ResourceType, SimEvent } from './types';
 import {
   adjacentToFootprint, distToFootprintFp, facingFromDelta, isTileWalkableForPlayer,
 } from './internal';
@@ -177,11 +177,46 @@ export function farmClaimantOf(
   return undefined;
 }
 
+/** The complete, on-map resource memory carried by an order, if it has one. */
+export function rememberedSpot(
+  state: SimState, cmd: RememberedResourceSpot,
+): Required<RememberedResourceSpot> | null {
+  const { resourceType, tileX, tileY } = cmd;
+  if (resourceType === undefined || tileX === undefined || tileY === undefined) return null;
+  if (tileX < 0 || tileY < 0 || tileX >= state.map.width || tileY >= state.map.height) return null;
+  return { resourceType, tileX, tileY };
+}
+
+/** Order onto a resource that is no longer there: walk to where it was and look around. */
+function gatherFromMemory(
+  state: SimState, cmd: GatherCmd, spot: Required<RememberedResourceSpot>,
+): void {
+  const movers = [...new Set(cmd.units)].filter((id) => {
+    const e = state.entities.get(id);
+    return !!e && e.kind === 'unit' && e.player === cmd.player && e.hp > 0
+      && e.garrisonedIn === undefined && !!gameData.units[e.defId]?.gather;
+  });
+  cancelQueuedBuilds(state, movers);
+  for (const id of movers) {
+    state.fleeing.delete(id);
+    state.buildRetries.delete(id);
+    state.combat.delete(id);
+    state.garrisoning.delete(id);
+    startGatherSearch(
+      state, state.entities.get(id)!, cmd.targetId, spot.resourceType, spot.tileX, spot.tileY,
+    );
+  }
+}
+
 /** gather command: task every selected worker onto the target and send them walking. */
 export function handleGather(state: SimState, cmd: GatherCmd, cancelBuildQueue = true): void {
   const target = state.entities.get(cmd.targetId);
   const view = classifyGatherTarget(state, target, cmd.player);
-  if (!target || !view) return;
+  if (!target || !view) {
+    const spot = !target || target.kind === 'resource' ? rememberedSpot(state, cmd) : null;
+    if (spot) gatherFromMemory(state, cmd, spot);
+    return;
+  }
   const movers: EntityId[] = [];
   const seen = new Set<EntityId>();
   // Farms are single-worker plots. Preserve an existing live claimant; if the
