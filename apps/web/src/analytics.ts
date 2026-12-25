@@ -11,6 +11,9 @@ import { getSettings } from '@bf/game/settings';
 const MAX_BATCH_SIZE = 50;
 const FLUSH_DELAY_MS = 250;
 const RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 60_000;
+/** Unsent events live in memory only; past this the oldest go first. */
+const MAX_QUEUE = 300;
 
 export interface GameplayAnalyticsEnvelope {
   eventId: string;
@@ -35,11 +38,6 @@ type FetchLike = (
 ) => Promise<{ ok: boolean; status: number }>;
 
 type TimerHandle = ReturnType<typeof setTimeout>;
-
-interface QueuedEvent {
-  envelope: GameplayAnalyticsEnvelope;
-  attempts: number;
-}
 
 export interface FirstPartyTransport {
   track(name: string, params: AnalyticsParams): void;
@@ -76,7 +74,9 @@ export function createFirstPartyTransport(options: FirstPartyTransportOptions): 
     schedule = (callback, delayMs) => setTimeout(callback, delayMs),
     cancel = clearTimeout,
   } = options;
-  const queue: QueuedEvent[] = [];
+  const queue: GameplayAnalyticsEnvelope[] = [];
+  /** Failed sends in a row; each one doubles the pause before the next. */
+  let failures = 0;
   let timer: TimerHandle | null = null;
   let inFlight: Promise<void> | null = null;
 
@@ -111,7 +111,7 @@ export function createFirstPartyTransport(options: FirstPartyTransportOptions): 
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify(batch.map(({ envelope }) => envelope)),
+          body: JSON.stringify(batch),
           keepalive: true,
           credentials: 'omit',
           mode: 'cors',
@@ -121,18 +121,18 @@ export function createFirstPartyTransport(options: FirstPartyTransportOptions): 
         retry = true;
       }
 
+      failures = retry ? failures + 1 : 0;
       if (retry) {
-        const retryable = batch
-          .filter(({ attempts }) => attempts === 0)
-          .map(({ envelope }) => ({ envelope, attempts: 1 }));
-        queue.unshift(...retryable);
+        queue.unshift(...batch);
+        queue.splice(0, queue.length - MAX_QUEUE);
       }
     })().finally(() => {
       inFlight = null;
       if (!enabled()) queue.length = 0;
       if (queue.length > 0) {
-        const hasRetry = queue.some(({ attempts }) => attempts > 0);
-        scheduleFlush(hasRetry ? RETRY_DELAY_MS : FLUSH_DELAY_MS);
+        scheduleFlush(failures > 0
+          ? Math.min(MAX_RETRY_DELAY_MS, RETRY_DELAY_MS * 2 ** (failures - 1))
+          : FLUSH_DELAY_MS);
       }
     });
 
@@ -146,19 +146,17 @@ export function createFirstPartyTransport(options: FirstPartyTransportOptions): 
         return;
       }
       queue.push({
-        attempts: 0,
-        envelope: {
-          eventId: makeId(),
-          eventName: name,
-          sessionId: getSessionId(),
-          occurredAt: now(),
-          platform,
-          appVersion,
-          props: params,
-        },
+        eventId: makeId(),
+        eventName: name,
+        sessionId: getSessionId(),
+        occurredAt: now(),
+        platform,
+        appVersion,
+        props: params,
       });
       scheduleFlush(FLUSH_DELAY_MS);
-      if (queue.length >= MAX_BATCH_SIZE) void flush();
+      // While the service is unreachable the retry timer owns the pace.
+      if (queue.length >= MAX_BATCH_SIZE && failures === 0) void flush();
     },
     flush,
   };
@@ -207,6 +205,7 @@ export function createWebAnalytics(options: {
   };
   document.addEventListener('visibilitychange', flushWhenHidden);
   window.addEventListener('pagehide', () => void transport.flush());
+  window.addEventListener('online', () => void transport.flush());
 
   return {
     analytics: createAnalyticsSink({

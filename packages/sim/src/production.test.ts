@@ -125,7 +125,9 @@ describe('production', () => {
       { kind: 'setRally', player: 1, buildingId: tc.id, x: fp(24), y: fp(24), targetId: bush.id },
       { kind: 'train', player: 1, buildingId: tc.id, defId: 'villager' },
     ]);
-    expect(tc.rally).toEqual({ x: fp(24), y: fp(24), targetId: bush.id });
+    expect(tc.rally).toEqual({
+      x: fp(24), y: fp(24), targetId: bush.id, resourceType: 'food', tileX: 24, tileY: 24,
+    });
 
     for (let t = 0; t < VILLAGER_TICKS + 5; t++) game.advance([]);
     const vill = entitiesOf(game.state.entities, 1, 'villager')[0];

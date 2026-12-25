@@ -7,6 +7,7 @@ type FetchLike = TransportOptions['fetch'];
 function makeTransport(overrides: { enabled?: () => boolean; fetch?: FetchLike } = {}) {
   const fetch = overrides.fetch ?? vi.fn<FetchLike>(async () => ({ ok: true, status: 204 }));
   let scheduled: (() => void) | null = null;
+  const delays: number[] = [];
   const transport = createFirstPartyTransport({
     endpoint: 'https://api.stonesiegegame.com/api/events',
     platform: 'web',
@@ -16,13 +17,14 @@ function makeTransport(overrides: { enabled?: () => boolean; fetch?: FetchLike }
     fetch,
     makeId: () => 'event-12345678',
     now: () => 1_777_777_777_000,
-    schedule: (callback) => {
+    schedule: (callback, delayMs) => {
       scheduled = callback;
+      delays.push(delayMs);
       return {} as ReturnType<typeof setTimeout>;
     },
     cancel: () => { scheduled = null; },
   });
-  return { transport, runScheduled: () => scheduled?.() };
+  return { transport, delays, runScheduled: () => scheduled?.() };
 }
 
 describe('createFirstPartyTransport', () => {
@@ -69,7 +71,7 @@ describe('createFirstPartyTransport', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('retries a network or server failure once with the same event id', async () => {
+  it('retries a network or server failure with the same event id', async () => {
     const fetch = vi.fn<FetchLike>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce({ ok: true, status: 204 });
@@ -80,6 +82,44 @@ describe('createFirstPartyTransport', () => {
 
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual(JSON.parse(fetch.mock.calls[1]![1].body));
+  });
+
+  it('keeps events through a long outage, backing off, and resets once it is over', async () => {
+    let online = false;
+    const fetch = vi.fn<FetchLike>(async () => {
+      if (!online) throw new Error('offline');
+      return { ok: true, status: 204 };
+    });
+    const { transport, delays } = makeTransport({ fetch });
+    transport.track('match_start', {});
+    for (let i = 0; i < 9; i++) await transport.flush();
+    expect(delays).toEqual([250, 1000, 2000, 4000, 8000, 16000, 32000, 60000, 60000, 60000]);
+
+    online = true;
+    await transport.flush();
+    expect(JSON.parse(fetch.mock.calls.at(-1)![1].body)).toHaveLength(1);
+    transport.track('match_end', {});
+    expect(delays.at(-1)).toBe(250);
+  });
+
+  it('caps what it holds and drops the oldest first', async () => {
+    let online = false;
+    const sent: number[] = [];
+    const fetch = vi.fn<FetchLike>(async (_url, init) => {
+      if (!online) throw new Error('offline');
+      sent.push(...(JSON.parse(init.body) as { props: { n: number } }[]).map((e) => e.props.n));
+      return { ok: true, status: 204 };
+    });
+    const { transport } = makeTransport({ fetch });
+    transport.track('app_open', { n: -1 });
+    await transport.flush();
+    for (let n = 0; n < 400; n++) transport.track('app_open', { n });
+    await transport.flush();
+    online = true;
+    for (let i = 0; i < 8; i++) await transport.flush();
+    expect(sent).toHaveLength(300);
+    expect(sent[0]).toBe(100);
+    expect(sent.at(-1)).toBe(399);
   });
 
   it('drops non-rate-limit 4xx responses instead of retrying a bad payload', async () => {

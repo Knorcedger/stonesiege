@@ -6,6 +6,7 @@
 import { FP, GAIA, type Entity, type GameState, type PlayerId, type SimEvent } from '@bf/sim/types';
 import { gameData } from '@bf/data';
 import { tileToWorld, type Camera } from '../camera';
+import { tileVisibility } from '../fog';
 import { impactVoice, releaseVoice, voiceFalloff } from './combat';
 import type { AudioEngine } from './engine';
 import type { SfxName } from './synth';
@@ -38,11 +39,18 @@ export class GameAudio {
     if (v > 0.01) this.engine.play(name, v);
   }
 
+  /** Sound obeys the fog: a fight the player cannot see must not be heard either. */
+  private audible(state: GameState, x: number, y: number): boolean {
+    const vis = state.players[this.humanPlayer]?.visibility ?? null;
+    return tileVisibility(vis, state.map, Math.floor(x / FP), Math.floor(y / FP)) === 2;
+  }
+
   /** Map one tick's SimEvents onto voices. Stings are non-positional. */
   onSimEvents(events: SimEvent[], state: GameState): void {
     for (const ev of events) {
       switch (ev.kind) {
         case 'projectileFired': {
+          if (!this.audible(state, ev.x0, ev.y0)) break;
           const shooter = state.entities.get(ev.fromId);
           const voice = releaseVoice(shooter?.defId ?? '');
           this.playAt(voice, ev.x0, ev.y0, 0.9);
@@ -54,14 +62,15 @@ export class GameAudio {
           // arrow thunking into a palisade. Ranged shots sound twice on purpose
           // — once at the release, once where they arrive.
           const target = state.entities.get(ev.targetId);
-          if (!target) break;
+          if (!target || !this.audible(state, target.x, target.y)) break;
           const attacker = state.entities.get(ev.attackerId);
           const voice = impactVoice(attacker?.defId, target.kind === 'building', ev.melee);
           this.playAt(voice, target.x, target.y);
           break;
         }
         case 'entityDied':
-          if (ev.player !== GAIA && gameData.buildings[ev.defId]) {
+          if (ev.player !== GAIA && gameData.buildings[ev.defId]
+            && (ev.player === this.humanPlayer || this.audible(state, ev.x, ev.y))) {
             this.playAt('collapse', ev.x, ev.y);
           }
           break;
@@ -73,8 +82,10 @@ export class GameAudio {
           break;
         case 'conversionComplete': {
           const target = state.entities.get(ev.targetId);
-          if (target) this.playAt('monkChant', target.x, target.y);
-          else this.engine.play('monkChant', 0.7);
+          if (target) {
+            const mine = ev.fromPlayer === this.humanPlayer || ev.toPlayer === this.humanPlayer;
+            if (mine || this.audible(state, target.x, target.y)) this.playAt('monkChant', target.x, target.y);
+          } else if (ev.toPlayer === this.humanPlayer) this.engine.play('monkChant', 0.7);
           break;
         }
         default:
@@ -92,7 +103,7 @@ export class GameAudio {
     const candidates: Array<{ name: SfxName; dist: number; scale: number }> = [];
     const cam = this.camera;
     for (const e of state.entities.values()) {
-      if (e.kind !== 'unit' || e.hp <= 0) continue;
+      if (e.kind !== 'unit' || e.hp <= 0 || !this.audible(state, e.x, e.y)) continue;
       const name = workVoice(e, state);
       if (!name) continue;
       const w = tileToWorld(e.x / FP, e.y / FP);

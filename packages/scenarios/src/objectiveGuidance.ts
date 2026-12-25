@@ -41,6 +41,8 @@ export interface ObjectiveGoalReadout {
   have: number;
   need: number;
   done: boolean;
+  /** `have` has to come down to `need`, so the number left is the progress. */
+  countdown?: true;
   target?: ObjectiveTargetTile;
 }
 
@@ -137,6 +139,14 @@ function defLabel(defIds: string[], need: number): string {
   return pluralize(name, need);
 }
 
+/** Every shipped chapter is played from this seat. */
+const HUMAN_PLAYER = 1;
+
+/** What a "bring this down to N" goal counts, from the player's side of the field. */
+function countdownLabel(player: number | undefined): string {
+  return player === undefined || player === HUMAN_PLAYER ? 'Remaining' : 'Enemies left';
+}
+
 function goalsForCondition(
   scenario: ScenarioDef,
   condition: Condition,
@@ -158,7 +168,7 @@ function goalsForCondition(
         goals.push({ kind: 'entityCount', label: 'At target', source, comparison: 'atLeast', need: condition.atLeast, target });
       }
       if (condition.atMost !== undefined) {
-        goals.push({ kind: 'entityCount', label: 'Remaining', source, comparison: 'atMost', need: condition.atMost, target });
+        goals.push({ kind: 'entityCount', label: countdownLabel(condition.player), source, comparison: 'atMost', need: condition.atMost, target });
       }
       return goals;
     }
@@ -193,7 +203,7 @@ function goalsForCondition(
       }];
     case 'ownedAtMost':
       return [{
-        kind: 'entityCount', label: defLabel(condition.defIds, condition.atMost),
+        kind: 'entityCount', label: countdownLabel(condition.player),
         source: { player: condition.player, defIds: condition.defIds },
         comparison: 'atMost', need: condition.atMost,
       }];
@@ -238,7 +248,11 @@ function readout(goal: ObjectiveGoal, ops: ObjectiveProgressOps, runtime: Object
     case 'entityCount': {
       const have = ops.countEntities(goal.source);
       const done = goal.comparison === 'atLeast' ? have >= goal.need : have <= goal.need;
-      return { label: goal.label, have, need: goal.need, done, ...(goal.target ? { target: goal.target } : {}) };
+      return {
+        label: goal.label, have, need: goal.need, done,
+        ...(goal.comparison === 'atMost' ? { countdown: true as const } : {}),
+        ...(goal.target ? { target: goal.target } : {}),
+      };
     }
     case 'resource': {
       const have = ops.getResource(goal.player, goal.resource);

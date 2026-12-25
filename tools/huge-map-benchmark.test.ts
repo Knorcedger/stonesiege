@@ -27,15 +27,15 @@ describe('Huge-map benchmark fixture', () => {
   });
 
   it('produces a complete report and proves JSON snapshot restoration at a fast test scale', () => {
-    const report = runHugeBenchmark([40], 5, 99);
+    const report = runHugeBenchmark([600], 5, 99);
     const result = report.cases[0];
     expect(report.schemaVersion).toBe(1);
     expect(report.config).toEqual({
-      mapSize: 192, entityCounts: [40], ticksPerCase: 5, seed: 99,
+      mapSize: 192, entityCounts: [600], ticksPerCase: 5, seed: 99,
     });
     expect(report.environment.node).toBe(process.version);
     expect(result.mapSize).toBe(192);
-    expect(result.entityCount).toBe(40);
+    expect(result.entityCount).toBe(600);
     expect(result.snapshotBytes).toBeGreaterThan(0);
     expect(result.snapshotRestored).toBe(true);
     expect(result.restoredHash).toBe(result.finalHash);

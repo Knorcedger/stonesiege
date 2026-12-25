@@ -167,3 +167,21 @@ describe('PlayerResourceMemory refresh cost', () => {
     expect(memory.snapshot().resources).toEqual([]);
   });
 });
+
+describe('PlayerResourceMemory sync', () => {
+  it('refreshes once per sim tick however many layers ask', () => {
+    const state = makeState(resource(), new Uint8Array(64).fill(2));
+    const ticking = state as { tick: number };
+    ticking.tick = 10;
+    const memory = new PlayerResourceMemory(HUMAN);
+    let refreshes = 0;
+    const refresh = memory.refresh.bind(memory);
+    memory.refresh = (s) => { refreshes++; refresh(s); };
+    memory.sync(state);
+    memory.sync(state);
+    expect(refreshes).toBe(1);
+    ticking.tick = 11;
+    memory.sync(state);
+    expect(refreshes).toBe(2);
+  });
+});

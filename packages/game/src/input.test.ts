@@ -10,8 +10,8 @@ import { GAIA, type Entity, type EntityId, type PlayerId } from '@bf/sim/types';
 import { PENDING_COMMAND_KINDS } from '@bf/sim/commands';
 import {
   edgePanVector, enemyContextTarget, isContextAttackTarget, isVillagerGatherTarget, isVillagerGatherTargetAt, keyboardPanVector,
-  InputController, resolveDesktopPrimaryAction, resolveTapAction,
-  type TapSelection,
+  createWheelZoomState, InputController, keyIntent, resolveDesktopPrimaryAction, resolveTapAction, stepWheelZoom,
+  type KeyIntent, type TapSelection,
 } from './input';
 import { tileToWorld } from './camera';
 import type { Command, GameState } from '@bf/sim/types';
@@ -164,6 +164,23 @@ describe('InputController touch command dispatch', () => {
     expect(issued).toHaveLength(1);
     expect(issued[0]).toMatchObject({ kind: 'setRally', buildingId: barracks.id });
     expect(armedVerb()).toBeNull();
+  });
+
+  it('tells the sim what a resource looked like, since a fogged one may be gone', () => {
+    const tree = ent({
+      kind: 'resource', defId: 'tree', player: GAIA, resourceType: 'wood', amountLeft: 100,
+      tileX: 20, tileY: 20, x: 20 * 256 + 128, y: 20 * 256 + 128,
+    });
+    const seen = { targetId: tree.id, resourceType: 'wood', tileX: 20, tileY: 20 };
+    const villager = ent({ defId: 'villager', player: HUMAN });
+    const order = controllerHarness([villager], null, [tree]);
+    order.tap();
+    expect(order.issued).toEqual([{ kind: 'gather', player: HUMAN, units: [villager.id], ...seen }]);
+
+    const tc = ent({ kind: 'building', defId: 'townCenter', player: HUMAN });
+    const rally = controllerHarness([tc], 'rally', [tree]);
+    rally.tap();
+    expect(rally.issued[0]).toMatchObject({ kind: 'setRally', buildingId: tc.id, ...seen });
   });
 
   it('moves a selected villager on an unarmed ground tap without deselecting it', () => {
@@ -476,5 +493,114 @@ describe('keyboard camera scrolling', () => {
 
   it('cancels opposite directions instead of accelerating', () => {
     expect(keyboardPanVector(new Set(['a', 'd', 'w', 's']))).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('wheel zoom', () => {
+  const steps = (events: Array<[at: number, deltaY: number]>, extra = {}) => {
+    const state = createWheelZoomState();
+    return events.map(([at, deltaY]) => stepWheelZoom(state, { deltaY, ...extra }, at)).filter((s) => s !== 0);
+  };
+
+  it('moves one level per mouse notch', () => {
+    expect(steps([[0, -100]])).toEqual([1]);
+    expect(steps([[0, 3]], { deltaMode: 1 })).toEqual([-1]);
+    expect(steps([[0, 100], [500, 100]])).toEqual([-1, -1]);
+  });
+
+  it('moves one level for a whole trackpad flick, momentum included', () => {
+    const flick = Array.from({ length: 40 }, (_, i): [number, number] => [i * 16, Math.max(1, 30 - i)]);
+    expect(steps(flick)).toEqual([-1]);
+  });
+
+  it('ignores sideways scrolling and small jitters', () => {
+    expect(steps([[0, 0], [16, 0]])).toEqual([]);
+    expect(steps([[0, 4], [16, -4], [32, 5]])).toEqual([]);
+  });
+
+  it('turns around at once when the swipe changes direction', () => {
+    expect(steps([[0, 80], [50, -80]])).toEqual([-1, 1]);
+  });
+});
+
+describe('keyIntent', () => {
+  it('leaves browser shortcuts alone, except saving a group', () => {
+    expect(keyIntent({ key: 'w', metaKey: true })).toBeNull();
+    expect(keyIntent({ key: 's', ctrlKey: true })).toBeNull();
+    expect(keyIntent({ key: 'a', altKey: true })).toBeNull();
+    expect(keyIntent({ key: '2', code: 'Digit2', metaKey: true })).toBeNull();
+    expect(keyIntent({ key: '2', code: 'Digit2', ctrlKey: true })).toEqual({ kind: 'saveGroup', index: 1 });
+  });
+
+  it('maps the map and unit keys, with Caps Lock on too', () => {
+    expect(keyIntent({ key: '4', code: 'Digit4' })).toEqual({ kind: 'selectGroup', index: 3 });
+    expect(keyIntent({ key: '5', code: 'Digit5' })).toBeNull();
+    expect(keyIntent({ key: '.' })).toEqual({ kind: 'idleVillager' });
+    expect(keyIntent({ key: 'H' })).toEqual({ kind: 'townCenter' });
+    expect(keyIntent({ key: 'W' })).toEqual({ kind: 'pan', key: 'w' });
+    expect(keyIntent({ key: 'Escape' })).toEqual({ kind: 'escape' });
+  });
+});
+
+describe('keys and Shift in a match', () => {
+  function keyHarness(over: { paused?: boolean; placing?: boolean; armed?: boolean } = {}) {
+    const calls: string[] = [];
+    const log = (name: string) => () => { calls.push(name); };
+    const host = {
+      humanPlayer: HUMAN,
+      isPaused: () => over.paused ?? false,
+      isPlacing: () => over.placing ?? false,
+      getArmedVerb: () => (over.armed ? 'attackMove' : null),
+      resume: log('resume'), togglePause: log('togglePause'), cancelPlacement: log('cancelPlacement'),
+      clearArmedVerb: log('clearArmedVerb'), deselect: log('deselect'),
+      releasePlacementModifier: log('releasePlacementModifier'),
+      cycleIdle: log('cycleIdle'), selectGroup: log('selectGroup'),
+    };
+    const keysDown = new Set<string>();
+    const controller = Object.create(InputController.prototype) as object;
+    Object.assign(controller, { host, keysDown });
+    const internals = controller as unknown as {
+      handleKey(intent: KeyIntent, ev: { preventDefault(): void; repeat: boolean }): void;
+      syncShift(ev: { shiftKey: boolean }): void;
+      shiftHeld(): boolean;
+    };
+    return {
+      calls, keysDown, internals,
+      press: (key: string) => internals.handleKey(keyIntent({ key })!, { preventDefault() {}, repeat: false }),
+    };
+  }
+
+  it('Esc resumes a paused match before anything else', () => {
+    const h = keyHarness({ paused: true, placing: true });
+    h.press('Escape');
+    expect(h.calls).toEqual(['resume']);
+  });
+
+  it('Esc backs out of placement, then an armed order, then the selection', () => {
+    for (const [state, call] of [
+      [{ placing: true, armed: true }, 'cancelPlacement'], [{ armed: true }, 'clearArmedVerb'], [{}, 'deselect'],
+    ] as const) {
+      const h = keyHarness(state);
+      h.press('Escape');
+      expect(h.calls).toEqual([call]);
+    }
+  });
+
+  it('does not move the map or the selection while paused', () => {
+    const h = keyHarness({ paused: true });
+    for (const key of ['w', '.', '1']) h.press(key);
+    expect(h.calls).toEqual([]);
+    expect(h.keysDown.size).toBe(0);
+  });
+
+  it('trusts the pointer about Shift when its key event went to another window', () => {
+    const h = keyHarness();
+    h.internals.syncShift({ shiftKey: true });
+    expect(h.internals.shiftHeld()).toBe(true);
+    h.internals.syncShift({ shiftKey: false });
+    expect(h.internals.shiftHeld()).toBe(false);
+    expect(h.calls).toEqual(['releasePlacementModifier']);
+    h.internals.syncShift({ shiftKey: false });
+    expect(h.calls).toHaveLength(1);
   });
 });

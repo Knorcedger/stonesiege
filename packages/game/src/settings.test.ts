@@ -33,3 +33,10 @@ describe('help settings', () => {
     expect(decodeSettings(JSON.stringify({ productionSpeed: '4' })).productionSpeed).toBe(2);
   });
 });
+
+describe('edge scrolling setting', () => {
+  it('is on by default and keeps an explicit opt-out', () => {
+    expect(decodeSettings(null).edgeScroll).toBe(true);
+    expect(decodeSettings(JSON.stringify({ edgeScroll: false })).edgeScroll).toBe(false);
+  });
+});

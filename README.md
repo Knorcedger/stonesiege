@@ -95,6 +95,9 @@ history. The LFS rules apply only to source/master art and store media; shipping
 runtime atlases remain regular Git files so builds and CI do not spend LFS
 bandwidth.
 
+To play in its own window on a computer, use Chrome or Edge's **Install StoneSiege** button in the
+address bar, or **File → Add to Dock** in Safari.
+
 Desktop controls:
 
 - Left-click selects; left-drag selects a group.

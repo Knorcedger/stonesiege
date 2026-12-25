@@ -136,10 +136,10 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
       && (typeof s.analyticsMatchId !== 'string'
         || !ANALYTICS_ID_PATTERN.test(s.analyticsMatchId))) return null;
     if (s.tallies !== undefined && !isMatchTallies(s.tallies)) return null;
-    const resourceMemory = s.resourceMemory === undefined
-      ? undefined : canonicalResourceMemorySnapshot(s.resourceMemory);
-    if (s.resourceMemory !== undefined && resourceMemory === null) return null;
-    const validResourceMemory = resourceMemory ?? undefined;
+    // Last-seen resources are a display aid the game can rebuild, so a damaged
+    // copy is dropped on its own instead of taking the whole match with it.
+    const resourceMemory = (s.resourceMemory === undefined
+      ? null : canonicalResourceMemorySnapshot(s.resourceMemory)) ?? undefined;
     if (s.mode === 'practice') {
       const cfg = s.config;
       if (!cfg || typeof cfg.seed !== 'number' || !Array.isArray(cfg.players)) return null;
@@ -164,7 +164,7 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
         ...s,
         version: SNAPSHOT_VERSION,
         setup: { ...setup, opponents },
-        ...(validResourceMemory === undefined ? {} : { resourceMemory: validResourceMemory }),
+        resourceMemory,
       };
     }
     if (s.mode === 'scenario') {
@@ -178,7 +178,7 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
       return {
         ...s,
         version: SNAPSHOT_VERSION,
-        ...(validResourceMemory === undefined ? {} : { resourceMemory: validResourceMemory }),
+        resourceMemory,
       };
     }
     return null;
@@ -446,10 +446,13 @@ function entryFor(slot: SaveSlot, snapshot: MatchSnapshot, seq: number): SaveEnt
  * least-recently-saved OTHER slot, one at a time. The save being written is
  * never the one evicted — the match in front of the player wins.
  *
- * Returns whether the snapshot actually reached storage, so the pause overlay
- * only ever reports a save the device really kept.
+ * Reports whether the snapshot actually reached storage, so the pause overlay
+ * only ever shows a save the device really kept, and which other matches had to
+ * go, so the player can be told. If the device cannot keep the save even then,
+ * the other matches are put back: failing must not also cost them.
  */
-export function saveSnapshot(snapshot: MatchSnapshot): boolean {
+export function saveSnapshotDetailed(snapshot: MatchSnapshot): { stored: boolean; evicted: SaveEntry[] } {
+  const failed = { stored: false, evicted: [] };
   const slot = slotForSnapshot(snapshot);
   // A scenario resume always log-replays, so its blob is unreadable weight.
   const stored: MatchSnapshot = snapshot.mode === 'scenario' && snapshot.serialized !== undefined
@@ -459,9 +462,11 @@ export function saveSnapshot(snapshot: MatchSnapshot): boolean {
   try {
     payload = encodeSnapshot(stored);
   } catch {
-    return false; // unserializable state: losing one save beats crashing the match
+    return failed; // unserializable state: losing one save beats crashing the match
   }
-  let index = readIndex();
+  const before = readIndex();
+  let index = before;
+  const evicted: Array<{ entry: SaveEntry; raw: string | null }> = [];
   if (!appStorage.trySet(slotKey(slot), payload)) {
     if (stored.serialized !== undefined) {
       payload = encodeSnapshot({ ...stored, serialized: undefined });
@@ -470,7 +475,15 @@ export function saveSnapshot(snapshot: MatchSnapshot): boolean {
       const oldest = [...index.entries]
         .filter((e) => e.slot !== slot)
         .sort((a, b) => a.seq - b.seq)[0];
-      if (!oldest) return false; // nothing left to give up
+      if (!oldest) {
+        // nothing left to give up
+        for (const { entry, raw } of evicted) {
+          if (raw !== null) appStorage.trySet(slotKey(entry.slot), raw);
+        }
+        if (evicted.length > 0) writeIndex(before);
+        return failed;
+      }
+      evicted.push({ entry: oldest, raw: appStorage.get(slotKey(oldest.slot)) });
       appStorage.remove(slotKey(oldest.slot));
       index = { ...index, entries: index.entries.filter((e) => e.slot !== oldest.slot) };
       writeIndex(index);
@@ -483,7 +496,11 @@ export function saveSnapshot(snapshot: MatchSnapshot): boolean {
       entryFor(slot, stored, index.next),
     ],
   });
-  return true;
+  return { stored: true, evicted: evicted.map(({ entry }) => entry) };
+}
+
+export function saveSnapshot(snapshot: MatchSnapshot): boolean {
+  return saveSnapshotDetailed(snapshot).stored;
 }
 
 export function loadSnapshot(slot: SaveSlot): MatchSnapshot | null {

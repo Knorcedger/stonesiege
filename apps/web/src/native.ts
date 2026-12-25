@@ -3,7 +3,7 @@
 // so the game package stays platform-agnostic and remains easy to test on web.
 
 import { Capacitor, SystemBars, SystemBarType } from '@capacitor/core';
-import { NATIVE_BACK_EVENT, NATIVE_PAUSE_EVENT } from '@bf/game/nativeEvents';
+import { NATIVE_BACK_EVENT, NATIVE_PAUSE_EVENT, NATIVE_RESUME_EVENT } from '@bf/game/nativeEvents';
 
 async function applyGameSystemBars(): Promise<void> {
   try {
@@ -35,7 +35,9 @@ export async function installNativeBridge(): Promise<void> {
   const { App } = await import('@capacitor/app');
   await applyGameSystemBars();
   await App.addListener('appStateChange', ({ isActive }) => {
-    if (isActive) void applyGameSystemBars();
+    if (!isActive) return;
+    void applyGameSystemBars();
+    window.dispatchEvent(new Event(NATIVE_RESUME_EVENT));
   });
   await App.addListener('pause', () => {
     window.dispatchEvent(new Event(NATIVE_PAUSE_EVENT));

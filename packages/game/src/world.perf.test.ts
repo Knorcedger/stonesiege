@@ -110,7 +110,8 @@ describe('renderer performance smoke', () => {
     // ~1.2x. The exhaustive scan this replaced measured ~2.6x on the same
     // comparison (8.4ms -> 21.4ms per frame), and kept climbing with army size.
     expect(ratio).toBeLessThanOrEqual(2);
-  });
+    // The ratio of CPU times is the gate. Wall time only says how busy the machine is.
+  }, 120_000);
 
   it('holds a per-frame budget on a walked 120x120 map with an army in view', () => {
     const h = harness(48);

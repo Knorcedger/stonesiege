@@ -192,3 +192,13 @@ describe('mouse buttons', () => {
     expect(out).toEqual([]);
   });
 });
+
+describe('holding a mouse button still', () => {
+  it('is a slow click, never a long press', () => {
+    const s = createGestureState();
+    const out = run(s, [mouse('down', 1, 50, 50, 0)]);
+    out.push(...flushGestures(s, CFG.longPressMs + 200));
+    out.push(...stepGesture(s, mouse('up', 1, 50, 50, CFG.longPressMs + 300)));
+    expect(out.map((g) => g.kind)).toEqual(['tap']);
+  });
+});

@@ -3,12 +3,13 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  autoOpenObjectives, objectiveDisplayState, objectiveListFits, objectiveListMaxHeightPx,
+  autoOpenObjectives, objectiveDisplayState, objectiveListFits,
+  objectiveListMaxHeightPx, objectiveListRows,
   objectiveMarkerPlacement, objectiveProgressDue, objectiveMarkerPointerEvents,
-  objectivePanelPointerEvents, objectiveProgressSummary, objectiveRows,
+  objectiveGoalText, objectivePanelPointerEvents, objectiveProgressSummary, objectiveRows,
   objectiveSequencePosition, ObjectivesModel,
   OBJECTIVE_LIST_GAP_PX, OBJECTIVE_LIST_MIN_PX,
-  RESOLVED_COLLAPSE_MIN, resolvedSummaryLabel, resolvedSummaryMark,
+  RESOLVED_COLLAPSE_MIN, resolvedSummaryLabel, resolvedSummaryMark, type ObjectiveItem,
 } from './objectives';
 import { HUD_NARROW_MAX_PX } from './layout';
 
@@ -96,6 +97,22 @@ describe('ObjectivesModel', () => {
     expect(objectiveProgressSummary(m.current)).toBe('Food 92/150 · Houses 1/2');
     expect(objectiveProgressSummary()).toBe('');
   });
+
+  it('shows what is left of a countdown and nothing while it only looks finished', () => {
+    const left = (have: number) => ({
+      id: 'hold',
+      goals: [{ label: 'Enemies left', have, need: 0, done: have <= 0, countdown: true as const }],
+    });
+    const m = new ObjectivesModel();
+    m.add('hold', 'Your camp must stand');
+    m.setReadout(left(0));
+    expect(objectiveProgressSummary(m.current)).toBe('');
+    m.setReadout(left(12));
+    expect(objectiveProgressSummary(m.current)).toBe('Enemies left 12');
+    m.complete('hold');
+    expect(objectiveProgressSummary(m.items()[0])).toBe('Enemies left 0');
+    expect(objectiveGoalText({ label: 'Remaining', have: 5, need: 2, done: false, countdown: true })).toBe('Remaining 3');
+  });
 });
 
 describe('autoOpenObjectives', () => {
@@ -134,6 +151,18 @@ describe('objectiveMarkerPlacement', () => {
     const marker = objectiveMarkerPlacement(60, 760, 390, 844);
     expect(marker.kind).toBe('edge');
     expect(marker.x).toBeGreaterThanOrEqual(140);
+  });
+
+  it('stands beside the panels on the right instead of on or under them', () => {
+    const objectives = { left: 560, top: 0, bottom: 118 };
+    const cluster = { left: 574, top: 190, bottom: 390 };
+    const panels = [objectives, cluster];
+    const at = (x: number, y: number) => objectiveMarkerPlacement(x, y, 844, 390, panels);
+    expect(at(2000, 260)).toMatchObject({ kind: 'edge', x: 546 }); // right: cluster in the way
+    expect(at(2000, -300)).toMatchObject({ kind: 'edge', x: 532 }); // up right: objectives
+    expect(at(700, 300)).toMatchObject({ kind: 'edge' }); // on screen, but behind the cluster
+    expect(at(700, 155)).toMatchObject({ kind: 'beacon', x: 700, y: 155 }); // the gap between them
+    expect(objectiveMarkerPlacement(2000, 260, 844, 390).x).toBe(816); // nothing selected
   });
 });
 
@@ -275,6 +304,27 @@ describe('objectiveRows', () => {
  * card by construction — unreadable on exactly the phone widths where the card
  * is tallest relative to the screen. The cap is the free space, measured.
  */
+describe('objectiveListRows', () => {
+  const listed = (states: ObjectiveItem['state'][]) => {
+    const items = states.map((state, i) => ({ id: `o${i}`, text: `goal ${i}`, state }));
+    const current = items.find((item) => item.state === 'open')?.id;
+    return objectiveListRows(objectiveRows(items, current, new Set()))
+      .map((row) => (row.kind === 'resolved' ? 'history' : row.objective.id));
+  };
+
+  it('has nothing to open while the head already says it all', () => {
+    expect(listed([])).toEqual([]);
+    expect(listed(['open'])).toEqual([]);
+  });
+
+  it('lists history and further goals, never the goal in the head', () => {
+    expect(listed(['open', 'open'])).toEqual(['o1']);
+    expect(listed(['complete', 'open'])).toEqual(['o0']);
+    expect(listed(['complete', 'complete', 'open', 'open'])).toEqual(['history', 'o3']);
+    expect(listed(['complete'])).toEqual(['o0']);
+  });
+});
+
 describe('objectiveListMaxHeightPx', () => {
   it('stops the list above the command cluster', () => {
     // Landscape phone, villager selected: head ends at 110, card top at 250.

@@ -6,13 +6,16 @@
 // the rally; rallies onto a resource/enemy record gather/attack intent.
 
 import { gameData } from '@bf/data';
-import { GAIA } from './types';
-import type { Entity, SimEvent, TrainQueueItem } from './types';
+import { FP, GAIA } from './types';
+import type { Entity, EntityId, SimEvent, TrainQueueItem } from './types';
 import type { SimState } from './internal';
 import { findFreeAdjacentTile, spawnEntity } from './entities';
 import { resolveUnitStats } from './stats';
 import { orderMove } from './path';
 import { completeResearch } from './research';
+import {
+  classifyGatherTarget, farmClaimantOf, findGatherTargetNear, startGathering, startGatherSearch,
+} from './gather';
 
 export const TRAIN_QUEUE_CAP = 15;
 
@@ -72,13 +75,11 @@ function sendToRally(state: SimState, building: Entity, unit: Entity): void {
   if (!rally) return;
   if (rally.targetId !== undefined) {
     const target = state.entities.get(rally.targetId);
+    if (gameData.units[unit.defId]?.gather) {
+      if (rallyToWork(state, rally, rally.targetId, target, unit)) return;
+    }
     if (target) {
-      const isOwnFarm = target.kind === 'building' && target.player === unit.player &&
-        gameData.buildings[target.defId]?.providesFood !== undefined;
-      if (target.kind === 'resource' || isOwnFarm ||
-        (target.player === GAIA && gameData.units[target.defId]?.huntable)) {
-        unit.intent = { kind: 'gather', targetId: target.id };
-      } else if (target.player !== GAIA && target.player !== unit.player) {
+      if (target.player !== GAIA && target.player !== unit.player) {
         unit.intent = { kind: 'attackTarget', targetId: target.id };
       }
       orderMove(state, [unit.id], target.x, target.y);
@@ -86,6 +87,37 @@ function sendToRally(state: SimState, building: Entity, unit: Entity): void {
     }
   }
   orderMove(state, [unit.id], rally.x, rally.y);
+}
+
+/** Start a new villager on the rallied resource, or on similar work near it. */
+function rallyToWork(
+  state: SimState, rally: NonNullable<Entity['rally']>, targetId: EntityId,
+  target: Entity | undefined, unit: Entity,
+): boolean {
+  const isFarm = target?.kind === 'building' && target.player === unit.player &&
+    gameData.buildings[target.defId]?.providesFood !== undefined;
+  if (target && (isFarm || classifyGatherTarget(state, target, unit.player))) {
+    // One farmer per farm: a rally on a worked plot fills the next free one.
+    const claimed = isFarm && farmClaimantOf(state, target, unit.player, unit.id) !== undefined;
+    const spot = claimed
+      ? findGatherTargetNear(state, unit, { task: 'farm' }, target.tileX, target.tileY) ?? target
+      : target;
+    if (classifyGatherTarget(state, spot, unit.player)) {
+      startGathering(state, unit, spot);
+    } else { // fallow: wait beside it for the reseed
+      unit.intent = { kind: 'gather', targetId: spot.id };
+      orderMove(state, [unit.id], spot.x, spot.y);
+    }
+    return true;
+  }
+  const type = rally.resourceType ?? (target?.kind === 'resource' ? target.resourceType : undefined);
+  if (type === undefined) return false;
+  startGatherSearch(
+    state, unit, targetId, type,
+    rally.tileX ?? target?.tileX ?? Math.floor(rally.x / FP),
+    rally.tileY ?? target?.tileY ?? Math.floor(rally.y / FP),
+  );
+  return true;
 }
 
 /** Refund + release everything in a building's queue (delete/destroy). */
