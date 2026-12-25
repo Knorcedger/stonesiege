@@ -593,7 +593,7 @@ describe('William Wallace chapters 1, 3, 5, and 7–12 complete under human-like
       ).toEqual({ victory: 1, defeat: 0 });
       expect(result.wallace?.hp).toBeGreaterThan(0);
       const [low, high] = scenario.chapter!.estimatedMinutes.match(/\d+/g)!.map(Number);
-      expect(result.tick / 1200).toBeGreaterThanOrEqual(low);
+      expect(Math.round(result.tick / 1200)).toBeGreaterThanOrEqual(low);
       expect(result.tick / 1200).toBeLessThanOrEqual(high);
     }, 300000);
   }

@@ -251,6 +251,8 @@ export interface ScenarioStart {
   entities: Array<{
     defId: string; player: PlayerId; tileX: number; tileY: number;
     hp?: number; facing?: number; ref?: string; amountLeft?: number;
+    /** Index in this list of the farm or resource this worker is already gathering. */
+    works?: number;
   }>;
   revealAll?: boolean;
 }

@@ -6,6 +6,18 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- **The first campaign chapters no longer end in half a minute.** Several opening chapters were
+  lost in twenty to thirty seconds if you selected everyone and attacked. Early enemy lines are
+  now smaller and arrive later, and in the first three chapters of each campaign (the first four
+  for William Wallace) a hero who falls is carried back wounded once. A second fall still loses
+  the chapter, and last stands still end with the hero.
+- **Every chapter can now be won and lost.** Last stands no longer run on forever after you beat
+  the attackers, Wallace's camp chapters can be lost, and walking straight to the ford in the
+  first chapter also completes the shepherd's clearing.
+- Chapter cards now show times taken from complete playthroughs instead of guesses. Many are a few
+  minutes long, and a few of Wallace's economy chapters are longer than the card used to say.
+- Villagers who begin a chapter standing in their fields or beside the trees now start working at
+  once. In four Wallace chapters they stood idle until told.
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs
@@ -18,6 +30,11 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Added
 
+- **Thirty-six campaign chapters with their own battlefields.** The Henry V, Hardrada, Joan of Arc,
+  Chinggis Khan, Alexios, and Saladin chapters used to share a handful of maps and armies. Each now
+  has its own ground, starting force, and mid-mission turn drawn from its story. Journeys meet
+  ambushes on the road, field battles end by taking the enemy's ground, and holding a camp needs
+  you to defend it: leaving the game alone no longer wins.
 - Campaign heroes now stand out from the troops around them. William Wallace and every
   other named hero wear their own colour, draw noticeably larger, and carry their own
   star marker — one on the ground at their feet, one floating above them — plus a pip

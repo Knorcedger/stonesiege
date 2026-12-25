@@ -1,6 +1,9 @@
 // Every shipped chapter can be won and lost, and no early fall leaves one running forever.
 
 import { describe, expect, it } from 'vitest';
+import { createGame } from '@bf/sim';
+import { campaignGameData } from '../heroes';
+import { loadScenario } from '../loader';
 import { campaigns, scenariosById } from '../campaign';
 import type { ScenarioDef, TriggerDef } from '../schema';
 import { playChapter } from '../scriptedPlayer';
@@ -36,6 +39,28 @@ function reachable(scenario: ScenarioDef, trigger: TriggerDef, visiting = new Se
     }
   });
 }
+
+describe('starting villagers', () => {
+  for (const scenario of shipped) {
+    it(`${scenario.id} has nobody idle in its fields`, () => {
+      const { start, meta } = loadScenario(scenario, campaignGameData);
+      const { state } = createGame({ seed: 1, map: start, players: meta.playerSetups, popCap: meta.popCap });
+      const all = [...state.entities.values()];
+      const farms = all.filter((entity) => entity.player === 1 && entity.defId === 'farm');
+      const tending = all.filter((entity) => entity.player === 1 && entity.intent?.kind === 'gather');
+      const worked = new Set(tending.flatMap((entity) => (entity.intent?.kind === 'gather' ? [entity.intent.targetId] : [])));
+      for (const farm of farms) expect(worked.has(farm.id), `farm at ${farm.tileX},${farm.tileY}`).toBe(true);
+    });
+  }
+
+  it('sends the woodcutters of Stirling to the trees they stand beside', () => {
+    const { start, meta } = loadScenario(scenariosById['wallace-06-stirling'], campaignGameData);
+    const { state } = createGame({ seed: 1, map: start, players: meta.playerSetups, popCap: meta.popCap });
+    const villagers = [...state.entities.values()].filter((entity) => entity.player === 1 && entity.defId === 'villager');
+    expect(villagers).toHaveLength(10);
+    expect(villagers.every((entity) => entity.intent?.kind === 'gather')).toBe(true);
+  });
+});
 
 describe('campaign endings', () => {
   it('covers all 48 shipped chapters', () => expect(shipped).toHaveLength(48));

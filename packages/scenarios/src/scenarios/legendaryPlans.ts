@@ -540,7 +540,7 @@ export const chapterPlans: Record<string, ChapterPlan> = {
     ],
     pressure: { from: 200, every: 90, party: { at: [6, 32], units: [['champion', 4], ['longbowman', 4], ['knight', 2]] } },
     turn: 110,
-    minutes: '2–5 min',
+    minutes: '1–4 min',
   },
   'joan-03-patay': {
     terrain: [

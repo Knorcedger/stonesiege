@@ -28,7 +28,7 @@ import {
 } from './construction';
 import { rebuildModifiers } from './research';
 import { tickRepair } from './repair';
-import { tickGathering } from './gather';
+import { handleGather, tickGathering } from './gather';
 import { tickAnimals } from './animals';
 import { tickFlee } from './flee';
 import { tickCombat } from './combat';
@@ -169,13 +169,20 @@ export function createGame(config: GameConfig): Game {
   }
 
   if (scenario) {
-    for (const init of scenario.entities) {
+    const spawned = scenario.entities.map((init) => (
       spawnEntity(state, {
         defId: init.defId, player: init.player, tileX: init.tileX, tileY: init.tileY,
         hp: init.hp, facing: init.facing, amountLeft: init.amountLeft, ref: init.ref,
-      });
-    }
+      })
+    ));
     if (scenario.revealAll) revealAll(state);
+    scenario.entities.forEach((init, index) => {
+      const worker = spawned[index];
+      const target = init.works === undefined ? undefined : spawned[init.works];
+      if (worker && target) {
+        handleGather(state, { kind: 'gather', player: init.player, units: [worker.id], targetId: target.id });
+      }
+    });
   } else {
     generatePracticeMap(state, rng.fork(1));
   }
