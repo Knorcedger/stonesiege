@@ -59,7 +59,7 @@ dark → light; "base" is the default fill tone, dark = shadow step, light = lit
 | `leafLight` | `#5B8A3B` | foliage ramp 4 — canopy lit crown |
 | `waterDeep` | `#1D4763` | water ramp 1 — deep fill |
 | `waterBase` | `#2C6283` | water ramp 2 — base fill |
-| `waterLight` | `#4884A4` | water ramp 3 — shimmer bands, shore foam |
+| `waterLight` | `#4884A4` | water ramp 3 — shore foam |
 
 ### Material ramps
 
@@ -108,7 +108,7 @@ dark → light; "base" is the default fill tone, dark = shadow step, light = lit
 | `uiWoodBase` | `#46331F` | HUD wood ramp 2 — panel plank texture |
 | `uiWoodLight` | `#64492B` | HUD wood ramp 3 — panel bevels |
 | `outline` | `#1A1208` | THE outline color; also HUD outermost border |
-| `highlight` | `#F4EEDD` | warm white — glints, selection ring, text, water sparkle |
+| `highlight` | `#F4EEDD` | warm white — glints, selection ring, text |
 | `berryRed` | `#A62E3E` | berries, blacksmith embers, meat, wolf eyes |
 
 Drop shadows are `#000000` at **alpha 88** (≈35%) — the only translucent paint allowed
@@ -171,8 +171,8 @@ picking variants per-coordinate hash at runtime.
 | `grass` | `grassBase` | ~70 single px: 60% `grassLight`, 40% `grassDark`; plus 4–6 two-px horizontal dashes of `grassDark` | 4 — v0/v1 plain seeds; v2 adds 2 grass tufts (3 px "Ʌ" of `grassLight` over `grassDark`); v3 adds one `dirtLight` bare patch (5×3 px ellipse, 50% dither edge) |
 | `dirt` | `dirtBase` | ~50 px: 50% `dirtDark`, 30% `dirtLight`, 20% `dirtPale`; 3–5 pebbles (2×1 `dirtDark` with 1 px `dirtLight` top) | 3 — v2 adds a dry crack: 6–10 px meandering 1 px `dirtDark` polyline |
 | `forest` (floor under trees) | `grassShadow` | ~80 px litter: 50% `leafShadow`, 30% `grassDark`, 20% `dirtDark`; 2–3 root knuckles (2×2 `woodDark`) | 3 |
-| `water` | `waterBase` | 3 horizontal shimmer bands: rows y=8/16/24 dashed `waterLight` (dash 4 px, gap 6 px, x-offset differs per variant); ~10 px `waterDeep` speckle below center; 1–2 single `highlight` sparkle px | 4 (band offsets shift +2 px per variant — tiling water looks alive without animation) |
-| `shallows` | `waterLight` | broad dithered sand/gravel bed patches (`dirtPale`/`dirtLight`) so the bottom is plainly visible, sparse `waterBase`/`stoneLight` speckle, 1–2 stones breaking the surface, broken `highlight` ripple bands | 3 |
+| `water` | `waterBase` | still water: 9 short level `waterDeep` strokes (2–6 px) placed at random. Nothing on fixed rows — marks that repeat at the same height line up from tile to tile. Ripples, glints and foam are drawn live over it (`packages/game/src/water.ts`) | 4 |
+| `shallows` | `waterLight` | broad dithered sand/gravel bed patches (`dirtPale`/`dirtLight`) so the bottom is plainly visible, sparse `waterBase`/`stoneLight` speckle, 1–2 stones breaking the surface, short random `highlight` ripples | 3 |
 | `sand` | `dirtPale` | sparse earth/thatch flecks and short wind-ripple dashes | 3 |
 | `road` | `dirtLight` | packed earth, never one flat tone: dithered damp/dry patches (`dirtBase`/`dirtPale`), grit fleck, 1–3 loose stones, 1–2 potholes (`dirtDark` core, dithered `dirtBase` rim), weed tufts. Unlike every other terrain this frame does NOT fill its diamond: roads are ribbons laid over the ground (§3.3), and this one is the junction patch — a crossroads or a lone tile | 4 |
 | `farmland` (under farm objects, optional) | `dirtBase` | plow rows: 1 px `dirtDark` lines parallel to the NW edge every 4 px, `dirtLight` line adjacent (furrow highlight) | 2 |

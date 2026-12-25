@@ -255,6 +255,20 @@ export const ANIM_FPS: Readonly<Record<AnimName, number>> = {
   decay: 0.5,
 };
 
+/** Tiles covered per walk frame: feet, hooves. Matches 10 fps at the common marching speeds. */
+const STEP_TILES = 0.096;
+const MOUNTED_STEP_TILES = 0.135;
+
+/** Tiles a unit covers in one walk frame, so its feet keep pace with the ground. */
+export function walkStepTiles(classes: readonly string[] | undefined): number {
+  return classes?.includes('cavalry') ? MOUNTED_STEP_TILES : STEP_TILES;
+}
+
+/** Walk frame after `tiles` of travel. */
+export function walkFrameIndex(tiles: number, stepTiles: number, frameCount: number): number {
+  return frameCount <= 1 ? 0 : Math.max(0, Math.floor(tiles / stepTiles)) % frameCount;
+}
+
 /**
  * Villager work is not a walk or combat loop: the contact pose needs time to
  * read at game scale, followed by a short recovery before the next action.

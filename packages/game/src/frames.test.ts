@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '@bf/data';
 import {
-  ANIM_FPS, animForActivity, animFrameIndex, attackSwingFrameIndex, bakedColorName,
+  walkFrameIndex, walkStepTiles, ANIM_FPS, animForActivity, animFrameIndex, attackSwingFrameIndex, bakedColorName,
   facingFromDelta, villagerWorkAnim, buildingFrameCandidates, placementGhostFrames,
   resolveFrameName, unitRig,
   heroAccentFor, heroDrawScale, heroTintFor, isHeroUnit, HERO_DRAW_SCALE,
@@ -245,5 +245,22 @@ describe('buildingFrameCandidates (one rule for live art, fog ghosts and preview
 
   it('gives a finished building full opacity', () => {
     expect(buildingFrameCandidates('house', 'imperial').alpha).toBe(1);
+  });
+});
+
+describe('walk cycle by distance', () => {
+  it('advances with ground covered, not time, and wraps', () => {
+    const step = walkStepTiles(['infantry']);
+    expect(walkFrameIndex(0, step, 6)).toBe(0);
+    expect(walkFrameIndex(step * 2.5, step, 6)).toBe(2);
+    expect(walkFrameIndex(step * 7.5, step, 6)).toBe(1);
+    expect(walkFrameIndex(5, step, 1)).toBe(0);
+  });
+
+  it('keeps the familiar cadence at common speeds and longer strides for horses', () => {
+    expect(0.96 / walkStepTiles(['infantry'])).toBeCloseTo(10, 5);
+    expect(1.35 / walkStepTiles(['archer', 'cavalry'])).toBeCloseTo(10, 5);
+    expect(0.6 / walkStepTiles(['siege'])).toBeLessThan(7);
+    expect(walkStepTiles(undefined)).toBe(walkStepTiles([]));
   });
 });

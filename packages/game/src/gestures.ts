@@ -9,7 +9,7 @@
 //   band*               — long-press then drag (band select box)
 //   drag*               — one-pointer drag without prior long press (pan on touch, band on mouse-left)
 //   twoFingerPan        — two-pointer midpoint movement (ALWAYS pans per GDD)
-//   pinch               — two-pointer distance ratio (zoom steps)
+//   pinch               — two-pointer distance ratio (continuous zoom)
 //   twoFingerTap        — quick two-finger tap (deselect)
 
 export type PointerKind = 'mouse' | 'touch' | 'pen';

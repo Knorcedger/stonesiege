@@ -49,37 +49,80 @@ describe('Camera', () => {
     expect(after.y).toBeCloseTo(before.y, 8);
   });
 
-  it('zoomStep clamps to 1..3 and keeps the anchor point fixed', () => {
+  const settle = (cam: Camera): void => { for (let i = 0; i < 60; i++) cam.update(16); };
+
+  it('zoomStep eases to the next level and keeps the anchor point fixed throughout', () => {
     const cam = makeCam();
+    expect(cam.zoomStep(-1)).toBe(false); // already at the low limit
+    const anchor = cam.screenToWorld(600, 200);
+    expect(cam.zoomStep(1, 600, 200)).toBe(true);
+    let last = cam.zoom;
+    for (let i = 0; i < 30; i++) {
+      cam.update(16);
+      expect(cam.zoom).toBeGreaterThanOrEqual(last);
+      last = cam.zoom;
+      const now = cam.screenToWorld(600, 200);
+      expect(now.x).toBeCloseTo(anchor.x, 6);
+      expect(now.y).toBeCloseTo(anchor.y, 6);
+    }
+    expect(cam.zoom).toBe(1.5);
+  });
+
+  it('steps queue from the level being eased to, and stop at the closest view', () => {
+    const cam = makeCam();
+    for (let i = 0; i < 3; i++) expect(cam.zoomStep(1)).toBe(true);
+    expect(cam.zoomStep(1)).toBe(false);
+    settle(cam);
+    expect(cam.zoom).toBe(3);
+  });
+
+  it('eases at the same pace at any frame rate', () => {
+    const slow = makeCam();
+    const fast = makeCam();
+    slow.zoomStep(1);
+    fast.zoomStep(1);
+    slow.update(48);
+    for (let i = 0; i < 6; i++) fast.update(8);
+    expect(slow.zoom).toBeCloseTo(fast.zoom, 8);
+  });
+
+  it('a pinch zooms by the finger ratio around the fingers, within the limits', () => {
+    const cam = makeCam();
+    const anchor = cam.screenToWorld(250, 420);
+    cam.zoomBy(1.37, 250, 420);
+    expect(cam.zoom).toBeCloseTo(1.37, 10);
+    expect(cam.screenToWorld(250, 420).x).toBeCloseTo(anchor.x, 6);
+    cam.zoomBy(100, 250, 420);
+    expect(cam.zoom).toBe(3);
+    cam.zoomBy(0.001, 250, 420);
     expect(cam.zoom).toBe(1);
-    cam.zoomStep(-1);
-    expect(cam.zoom).toBe(1); // clamped low
-    const anchorWorldBefore = cam.screenToWorld(600, 200);
-    cam.zoomStep(1, 600, 200);
-    expect(cam.zoom).toBe(2);
-    const anchorWorldAfter = cam.screenToWorld(600, 200);
-    expect(anchorWorldAfter.x).toBeCloseTo(anchorWorldBefore.x, 6);
-    expect(anchorWorldAfter.y).toBeCloseTo(anchorWorldBefore.y, 6);
+  });
+
+  it('a pinch takes over from a wheel step in progress', () => {
+    const cam = makeCam();
     cam.zoomStep(1);
-    cam.zoomStep(1);
-    expect(cam.zoom).toBe(3); // clamped high
+    cam.zoomBy(1.2, 400, 300);
+    settle(cam);
+    expect(cam.zoom).toBeCloseTo(1.2, 10);
+  });
+
+  it('centring mid-zoom still ends on the chosen tile', () => {
+    const cam = makeCam();
+    cam.zoomStep(1, 20, 20);
+    cam.centerOnTile(40, 70);
+    settle(cam);
+    expect(cam.x).toBeCloseTo(tileToWorld(40, 70).x, 6);
+    expect(cam.y).toBeCloseTo(tileToWorld(40, 70).y, 6);
   });
 
   it('repeated wheel-in steps at maximum zoom are strict no-ops', () => {
     const cam = makeCam();
-    cam.zoomStep(1, 100, 100);
-    cam.zoomStep(1, 700, 500);
-    const before = {
-      zoom: cam.zoom, x: cam.x, y: cam.y,
-      transform: cam.getTransform(), view: cam.getWorldView(),
-    };
-    for (let i = 0; i < 100; i++) {
-      expect(cam.zoomStep(1, i * 7, i * 5)).toBe(false);
-    }
-    expect({
-      zoom: cam.zoom, x: cam.x, y: cam.y,
-      transform: cam.getTransform(), view: cam.getWorldView(),
-    }).toEqual(before);
+    for (let i = 0; i < 3; i++) cam.zoomStep(1, 100, 100);
+    settle(cam);
+    const before = { zoom: cam.zoom, x: cam.x, y: cam.y, transform: cam.getTransform() };
+    for (let i = 0; i < 100; i++) expect(cam.zoomStep(1, i * 7, i * 5)).toBe(false);
+    cam.update(16);
+    expect({ zoom: cam.zoom, x: cam.x, y: cam.y, transform: cam.getTransform() }).toEqual(before);
   });
 
   it('clamps to map bounds', () => {

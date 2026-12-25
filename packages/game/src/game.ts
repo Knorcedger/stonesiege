@@ -1443,7 +1443,7 @@ async function bootGame(
     const st = getState();
     const alpha = loop.alpha;
     const worldView = camera.getWorldView();
-    terrain.update(worldView);
+    terrain.update(worldView, (st.tick + alpha) / TICKS_PER_SECOND);
     world.update(st, alpha, st.tick + alpha, worldView);
     fx.update(st, st.tick + alpha, worldView);
     if (placement) refreshGhost();

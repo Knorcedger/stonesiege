@@ -31,6 +31,12 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Changed
 
+- Water moves: ripples and glints drift across rivers, foam washes along the bank and the ground beside
+  it is damp. The ruled dashes that repeated across every river are gone.
+- Zooming follows your fingers and stays where you leave it. The wheel, keys and buttons glide between
+  levels, with a new one between the two widest views.
+- Soldiers, horses and siege engines step in time with the ground they cover, and a unit held up in a
+  crowd stands still instead of marching on the spot.
 - The battlefield no longer looks like one repeated tile. Ground variants are scattered properly
   instead of repeating every four tiles, meadows shift between lush and sun-bleached, water darkens
   away from the bank, and tufts, flowers and stones grow in the open country between roads.

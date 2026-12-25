@@ -3,7 +3,7 @@
 //  - touch tap = instant select / context command; tapping empty ground with
 //    units selected moves them there; second tap in the double-tap window =
 //    select all of type on screen
-//  - two-finger drag ALWAYS pans; one-finger drag pans too (touch); pinch = zoom steps
+//  - two-finger drag ALWAYS pans; one-finger drag pans too (touch); pinch zooms with the fingers
 //  - long-press then drag = band select; long-press released in place with a
 //    selection = alternate command (arms attack-move for the next tap)
 //  - tap with a selection = context command with slop + snap priority
@@ -32,7 +32,6 @@ import {
 import { getSettings } from './settings';
 
 const PICK_SLOP_PX = 16;
-const PINCH_STEP = 1.3;
 const KEY_PAN_SPEED = 0.65; // screen px per ms (settings cameraSpeed multiplies)
 const EDGE_PAN_PX = 24;
 
@@ -411,7 +410,6 @@ export class InputController {
     });
   }
 
-  private pinchAccum = 1;
 
   private feed(evt: PointerEvt): void {
     for (const g of stepGesture(this.gestures, evt)) this.onGesture(g);
@@ -490,14 +488,7 @@ export class InputController {
         cam.panBy(g.dx, g.dy); // ALWAYS pans (GDD)
         break;
       case 'pinch':
-        this.pinchAccum *= g.factor;
-        if (this.pinchAccum >= PINCH_STEP) {
-          cam.zoomStep(1, g.cx, g.cy);
-          this.pinchAccum = 1;
-        } else if (this.pinchAccum <= 1 / PINCH_STEP) {
-          cam.zoomStep(-1, g.cx, g.cy);
-          this.pinchAccum = 1;
-        }
+        cam.zoomBy(g.factor, g.cx, g.cy);
         break;
       case 'twoFingerTap':
         if (this.host.isPlacing()) this.host.cancelPlacement();

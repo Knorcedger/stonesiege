@@ -15,6 +15,7 @@ import type { GameMap } from '@bf/sim/types';
 import { HALF_H, HALF_W } from './camera';
 import type { GameAssets } from './assets';
 import { createGroundTint, detailAt, paintDetail, surfaceVariant, tileHash } from './groundDetail';
+import { WaterLayer } from './water';
 
 export const CHUNK_TILES = 16;
 /** Bake resolution: HD ground keeps its detail at close zoom. */
@@ -286,6 +287,7 @@ export class TerrainLayer {
   private chunksX: number;
   private chunksY: number;
   private fords: Set<number>;
+  private water: WaterLayer | null;
 
   constructor(
     private renderer: Renderer,
@@ -298,6 +300,8 @@ export class TerrainLayer {
     this.container.addChild(this.chunkLayer);
     const tint = createGroundTint(map);
     if (tint) this.container.addChild(tint);
+    this.water = WaterLayer.create(renderer, map);
+    if (this.water) this.container.addChild(this.water.mesh);
   }
 
   /** Mark a tile's chunk (and boundary neighbors) for rebake. */
@@ -327,8 +331,9 @@ export class TerrainLayer {
    * that a few chunks bake per frame, nearest the middle of the view first, and
    * spare frames bake just beyond its edge.
    */
-  update(view: { x0: number; y0: number; x1: number; y1: number }): void {
+  update(view: { x0: number; y0: number; x1: number; y1: number }, seconds = 0): void {
     this.frame++;
+    this.water?.update(seconds);
     const wanted: { cx: number; cy: number; visible: boolean; distance: number }[] = [];
     const midX = (view.x0 + view.x1) / 2;
     const midY = (view.y0 + view.y1) / 2;
@@ -403,6 +408,7 @@ export class TerrainLayer {
       chunk.rt.destroy(true);
     }
     this.chunks.clear();
+    this.water?.destroy();
     this.container.destroy({ children: true, texture: true, textureSource: true });
   }
 

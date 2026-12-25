@@ -16,6 +16,7 @@ import type { GameAssets, ResolvedFrame } from './assets';
 import {
   animForActivity, animFrameIndex, attackSwingFrameIndex, buildingFrameCandidates,
   facingFromDelta, heroAccentFor, heroTintFor, isHeroUnit, unitRig, villagerWorkAnim,
+  walkFrameIndex, walkStepTiles,
   HERO_DRAW_SCALE, UNSEEN_FARM_FRAME, type AnimName, type BuildingArtChoice,
 } from './frames';
 import { hasActiveRally } from './hud/cardModel';
@@ -295,6 +296,9 @@ export function buildingArtKey(
 
 const HIT_TINT = { unit: 0xffb09c, building: 0xffd2c4 } as const;
 
+/** A walking unit that has not moved for this many ticks stands instead. */
+const STANDSTILL_TICKS = 5;
+
 export interface EntityView extends WallJoinedArt {
   root: Container;
   /** Ground shadows, in the layer below every entity so they never darken a neighbour. */
@@ -316,6 +320,11 @@ export interface EntityView extends WallJoinedArt {
   lastFrameKey: string;
   lastAnim: AnimName | '';
   animStartTick: number;
+  /** Ground covered since the walk began (tiles), and the clock it was measured to. */
+  walked: number;
+  walkClock: number;
+  /** Last time the unit actually moved, on the same clock. */
+  lastStepTick: number;
   lastHpKey: string;
   lastRingKey: string;
   /** Facing derived from the real movement vector, avoiding NW/NE flicker on near-north paths. */
@@ -898,7 +907,7 @@ export class WorldLayer {
     return {
       root, shadow, contactShadow, castShadow, ownerGround, ownerMark: null, lastOwnerKey: '', ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
       sprite, gateDoor, gateOpenProgress: 0, gateLastTickFloat: 0, hpBar,
-      lastFrameKey: '', lastAnim: '', animStartTick: 0, lastHpKey: '', lastRingKey: '', spriteTopPx: 0,
+      lastFrameKey: '', lastAnim: '', animStartTick: 0, walked: 0, walkClock: 0, lastStepTick: 0, lastHpKey: '', lastRingKey: '', spriteTopPx: 0,
       renderFacing: 0,
       carry: null, lastCarryKey: '', badge: null, badgeText: null, lastBadgeKey: '',
       heroStar: null, lastHeroStarKey: '',
@@ -1004,7 +1013,8 @@ export class WorldLayer {
 
   private updateView(state: GameState, e: Entity, view: EntityView, alpha: number, tickFloat: number): void {
     const pos = this.readWorldPos(e, alpha);
-    view.root.position.set(Math.round(pos.x), Math.round(pos.y));
+    // Quarter pixels: whole ones made slow units visibly hop on dense phone screens.
+    view.root.position.set(Math.round(pos.x * 4) / 4, Math.round(pos.y * 4) / 4);
     view.root.zIndex = artZIndex(
       e.defId, e.kind === 'building' ? e.buildProgress ?? 1000 : undefined, pos.y,
     );
@@ -1265,12 +1275,19 @@ export class WorldLayer {
     const { spriteId, prefix } = unitRig(e.defId);
     const workTargetId = e.intent?.kind === 'gather' ? e.intent.targetId : e.targetId;
     const workTarget = workTargetId === undefined ? undefined : state.entities.get(workTargetId);
-    const anim = e.defId === 'villager'
+    let anim = e.defId === 'villager'
       ? villagerWorkAnim(e.activity, workTarget?.defId)
       : animForActivity(e.activity, false);
     if (anim !== view.lastAnim) {
       view.lastAnim = anim;
       view.animStartTick = tickFloat;
+      view.walked = 0;
+      view.walkClock = view.lastStepTick = tickFloat;
+    }
+    if (anim === 'walk') {
+      this.advanceWalk(e, view, tickFloat);
+      // Held up by the crowd or still waiting for a route: stand, don't march on the spot.
+      if (tickFloat - view.lastStepTick > STANDSTILL_TICKS) anim = 'idle';
     }
     const countKey = `${prefix}/${spriteId}/${anim}/0`;
     let count = this.frameCounts.get(countKey);
@@ -1302,8 +1319,23 @@ export class WorldLayer {
       return { candidates: [`${prefix}/${spriteId}/${anim}/${view.renderFacing}/${swingFrame}`], alpha: 1 };
     }
     const ageSec = (tickFloat - view.animStartTick) / TICKS_PER_SECOND;
-    const frame = animFrameIndex(anim, ageSec, count);
+    const frame = anim === 'walk'
+      ? walkFrameIndex(view.walked, walkStepTiles(gameData.units[e.defId]?.classes), count)
+      : animFrameIndex(anim, ageSec, count);
     return { candidates: [`${prefix}/${spriteId}/${anim}/${view.renderFacing}/${frame}`], alpha: 1 };
+  }
+
+  /** Add the ground covered since the last drawn frame to the unit's stride. */
+  private advanceWalk(e: Entity, view: EntityView, tickFloat: number): void {
+    const elapsed = Math.max(0, Math.min(TICKS_PER_SECOND, tickFloat - view.walkClock));
+    view.walkClock = tickFloat;
+    const prev = this.prevPos.get(e.id);
+    const cur = this.curPos.get(e.id);
+    if (!prev || !cur) return;
+    const perTick = Math.hypot(cur.x - prev.x, cur.y - prev.y) / FP;
+    if (perTick === 0) return;
+    view.walked += perTick * elapsed;
+    view.lastStepTick = tickFloat;
   }
 
   private drawRing(e: Entity, view: EntityView): void {
