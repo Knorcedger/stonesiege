@@ -17,7 +17,10 @@ export interface Tuning {
    * (gating the age-up on the full boom target made hard the SLOWEST to Feudal).
    */
   ageUpVillagers: number;
-  /** Feudal boom pause: upper tiers stop adding workers briefly to fund their opening army. */
+  /**
+   * Feudal boom ceiling. It has to grow with the tier: Hard and above used to stop at
+   * 16-18 workers here, which starved the Castle bank and made them age up last.
+   */
   feudalVillagerTarget: number;
   farmTarget: number;
   maxAge: AgeId;
@@ -72,6 +75,14 @@ export interface Tuning {
   darkMilitia: number;
   /** Stop training units once this many are alive (easy fields small, beatable armies). */
   armyCap: number;
+  /**
+   * Late game for the capped tiers: from this tick a stockpile nobody is contesting is
+   * turned into a slowly growing army (0 = the tier has no army cap to outgrow). The
+   * opening waves stay as small as ever; only a match that drags on meets the big ones.
+   */
+  lateGameAt: number;
+  /** The army cap creeps up by one per minute of late game until it reaches this. */
+  lateArmyCap: number;
   /** Min ticks between army unit trainings (easy trickles; 0 = production-limited). */
   trainCooldown: number;
   /** Per-unit safety buffers; upper tiers spend leaner to turn income into pressure. */
@@ -88,6 +99,7 @@ const BASE: Record<BotDifficulty, Tuning> = {
     neverAttack: false, towers: false, walls: false, stoneMiners: 0, secondTc: false,
     market: false, monks: false, siege: false, multiFront: false, resignEarly: true,
     maxFoundations: 1, barracksAt: 10, minArmyBeforeAgeUp: 0, armyCap: 8, trainCooldown: 900,
+    lateGameAt: 30000, lateArmyCap: 24,
     darkMilitia: 2, unitFoodBuffer: 60, unitWoodBuffer: 90, unitGoldBuffer: 30,
   },
   easy: {
@@ -97,6 +109,7 @@ const BASE: Record<BotDifficulty, Tuning> = {
     neverAttack: false, towers: false, walls: false, stoneMiners: 0, secondTc: false,
     market: false, monks: false, siege: false, multiFront: false, resignEarly: true,
     maxFoundations: 2, barracksAt: 9, minArmyBeforeAgeUp: 0, armyCap: 12, trainCooldown: 600,
+    lateGameAt: 21600, lateArmyCap: 28,
     darkMilitia: 3, unitFoodBuffer: 40, unitWoodBuffer: 60, unitGoldBuffer: 20,
   },
   standard: {
@@ -113,6 +126,7 @@ const BASE: Record<BotDifficulty, Tuning> = {
     neverAttack: false, towers: true, walls: false, stoneMiners: 1, secondTc: false,
     market: false, monks: false, siege: true, multiFront: false, resignEarly: false,
     maxFoundations: 2, barracksAt: 9, minArmyBeforeAgeUp: 0, armyCap: 999, trainCooldown: 0,
+    lateGameAt: 0, lateArmyCap: 999,
     darkMilitia: 2, unitFoodBuffer: 40, unitWoodBuffer: 60, unitGoldBuffer: 20,
   },
   // The former three-choice Hard preset is now Medium. Keeping these exact values
@@ -126,36 +140,40 @@ const BASE: Record<BotDifficulty, Tuning> = {
     // Field the first pressure wave before opening the Castle-Age piggy bank;
     // otherwise the bank freezes military production from Feudal until ~25 min.
     maxFoundations: 3, barracksAt: 9, minArmyBeforeAgeUp: 4, armyCap: 999, trainCooldown: 0,
+    lateGameAt: 0, lateArmyCap: 999,
     darkMilitia: 0, unitFoodBuffer: 40, unitWoodBuffer: 60, unitGoldBuffer: 20,
   },
   // Upper tiers remain Castle-capped until the Imperial build script exists, but
   // scale real controller skill: reaction rate, parallel actions, economy size,
   // opening timing, reinforcement cadence, production, counters, siege and flanks.
   hard: {
-    interval: 10, batchCap: 16, villagerTarget: 32, ageUpVillagers: 12, feudalVillagerTarget: 18, farmTarget: 11, maxAge: 'castle',
+    interval: 10, batchCap: 16, villagerTarget: 32, ageUpVillagers: 12, feudalVillagerTarget: 24, farmTarget: 11, maxAge: 'castle',
     research: true, counters: 2, openingArmy: 2, attackArmy: 10, regroupArmy: 2, waveReissue: 240,
     waveCooldown: 120, raidEco: false, constantPressure: true, counterattackOnly: false,
     neverAttack: false, towers: true, walls: false, stoneMiners: 2, secondTc: true,
     market: true, monks: true, siege: true, multiFront: true, resignEarly: false,
     maxFoundations: 4, barracksAt: 8, minArmyBeforeAgeUp: 2, armyCap: 999, trainCooldown: 0,
+    lateGameAt: 0, lateArmyCap: 999,
     darkMilitia: 0, unitFoodBuffer: 10, unitWoodBuffer: 20, unitGoldBuffer: 0,
   },
   expert: {
-    interval: 6, batchCap: 24, villagerTarget: 36, ageUpVillagers: 11, feudalVillagerTarget: 17, farmTarget: 13, maxAge: 'castle',
+    interval: 6, batchCap: 24, villagerTarget: 36, ageUpVillagers: 12, feudalVillagerTarget: 25, farmTarget: 13, maxAge: 'castle',
     research: true, counters: 2, openingArmy: 2, attackArmy: 12, regroupArmy: 2, waveReissue: 180,
     waveCooldown: 0, raidEco: false, constantPressure: true, counterattackOnly: false,
     neverAttack: false, towers: true, walls: false, stoneMiners: 2, secondTc: true,
     market: true, monks: true, siege: true, multiFront: true, resignEarly: false,
     maxFoundations: 5, barracksAt: 7, minArmyBeforeAgeUp: 2, armyCap: 999, trainCooldown: 0,
+    lateGameAt: 0, lateArmyCap: 999,
     darkMilitia: 0, unitFoodBuffer: 5, unitWoodBuffer: 10, unitGoldBuffer: 0,
   },
   hardcore: {
-    interval: 3, batchCap: 36, villagerTarget: 40, ageUpVillagers: 10, feudalVillagerTarget: 16, farmTarget: 15, maxAge: 'castle',
+    interval: 3, batchCap: 36, villagerTarget: 40, ageUpVillagers: 12, feudalVillagerTarget: 26, farmTarget: 15, maxAge: 'castle',
     research: true, counters: 2, openingArmy: 3, attackArmy: 14, regroupArmy: 3, waveReissue: 120,
     waveCooldown: 0, raidEco: false, constantPressure: true, counterattackOnly: false,
     neverAttack: false, towers: true, walls: false, stoneMiners: 3, secondTc: true,
     market: true, monks: true, siege: true, multiFront: true, resignEarly: false,
     maxFoundations: 6, barracksAt: 6, minArmyBeforeAgeUp: 2, armyCap: 999, trainCooldown: 0,
+    lateGameAt: 0, lateArmyCap: 999,
     darkMilitia: 0, unitFoodBuffer: 0, unitWoodBuffer: 0, unitGoldBuffer: 0,
   },
 };

@@ -6,6 +6,18 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Computer opponents finish the matches they are winning. At every difficulty a bot could march its
+  whole army to your last Town Center and then stand beside it for the rest of the game, because
+  it was chasing villagers who had taken shelter inside and had never noticed the building itself.
+  It now sees a building from any side, forgets people it can no longer reach, keeps up a siege
+  that is making headway, regroups after a failed assault, and leaves room for battering rams.
+- Computer opponents keep their towns running in long matches. They replant fields that have gone
+  fallow, follow the receding forest with new lumber camps, and save the wood for the buildings
+  their next age requires. Hard, Expert and Hardcore no longer starve their own economy on the way
+  to the Castle Age.
+- Beginner and Easy spend what they gather. Their opening attacks are as small and as late as
+  before, but if a match runs past about twenty minutes their army slowly grows, so a player who
+  never fights back will eventually lose.
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs

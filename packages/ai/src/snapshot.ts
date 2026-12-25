@@ -64,6 +64,10 @@ export interface AgePlan {
   savingForAge: boolean;
   foodFloor: number;
   goldFloor: number;
+  /** The town still lacks the finished buildings this age-up demands. */
+  ageBlocked: boolean;
+  /** The bank is filling but a required building is not even started: keep its wood. */
+  ageWoodReserve: number;
   /**
    * The threat/skeleton guard exemption in doProduction may NOT undercut the floors
    * this pass. Latched once the bank has already failed through two relax cycles
@@ -102,6 +106,29 @@ export function isFoodAnimalDef(defId: string): boolean {
   return !!(d?.herdable || d?.huntable);
 }
 
+/** Villagers never gather beyond this radius of the base (enemy TC fire kills). */
+export const GATHER_LEASH = 30;
+
+/** Own finished fields with nothing left to harvest: they wait for a manual replant. */
+export function fallowFarms(snap: Snapshot): Entity[] {
+  return (snap.own.farm ?? []).filter((f) => (f.amountLeft ?? 0) <= 0);
+}
+
+/**
+ * Natural food near home has run out and there are not yet live fields for a third of
+ * the workforce (foundations count: they are already paid for).
+ */
+export function farmsOverdue(snap: Snapshot): boolean {
+  if ((snap.own.mill?.length ?? 0) === 0) return false;
+  let natural = 0;
+  for (const e of snap.foodNodes) {
+    if (e.defId === 'farm' || cheb(e.tileX, e.tileY, snap.baseX, snap.baseY) > GATHER_LEASH) continue;
+    natural += e.defId === 'berryBush' ? 2 : 1;
+  }
+  const fields = (snap.own.farm?.length ?? 0) - fallowFarms(snap).length + snap.foundations.filter((f) => f.defId === 'farm').length;
+  return natural + fields < Math.ceil(snap.villagers.length / 3);
+}
+
 /** Unit sightings younger than this feed composition counters and intruder checks. */
 export const FRESH_SIGHTING_TICKS = 2400; // 2 sim-minutes
 
@@ -112,6 +139,7 @@ export function buildSnapshot(ctx: Ctx): Snapshot | null {
   const vis = p.visibility;
   const w = st.map.width;
   ctx.resourceMemory.beginPass();
+  ctx.memory.beginPass();
   // Diplomacy (mirrors sim isEnemy): players on the same non-zero team are ALLIES and
   // must never enter enemy memory. Fog is team-shared, so without this filter a bot
   // "sees" its ally's units as permanently-visible intruders, locks its whole army
@@ -194,7 +222,7 @@ export function buildSnapshot(ctx: Ctx): Snapshot | null {
     else if (resource.defId === 'berryBush') foodNodes.push(resource);
   }
   if (scout !== null) military.push(scout);
-  ctx.memory.sweep(st);
+  ctx.memory.sweep(st, vis);
 
   const tc = own.townCenter?.[0] ?? null;
   const anchor = tc ?? foundations[0] ?? Object.values(own)[0]?.[0] ?? villagers[0] ?? military[0] ?? monks[0];
@@ -308,12 +336,26 @@ export function makePlan(ctx: Ctx, snap: Snapshot, peakVillagers: number, peakMi
       saving.markTick = -1;
     }
   }
+  // The next age also demands buildings. Troops used to spend every log the moment it
+  // came in, so a bot could sit on 1,000 food for half an hour one workshop short.
+  const required = ageTechId ? gameData.techs[ageTechId]?.requiresBuildingsOfCurrentAge ?? 0 : 0;
+  const ageBlocked = savingForAge && required > 0
+    && !Object.keys(snap.own).some((id) => gameData.buildings[id]?.age === p.age
+      && gameData.buildings[id]?.satisfiesAgeUpAlone)
+    && Object.keys(snap.own).filter((id) => gameData.buildings[id]?.age === p.age
+      && gameData.buildings[id]?.countsForAgeUp !== false).length < required;
+  const ageWoodReserve = ageBlocked && i === 1
+    && snap.stock.food * 4 >= (ageCost.food ?? 0) * 3
+    && !snap.foundations.some((f) => gameData.buildings[f.defId]?.age === p.age
+      && gameData.buildings[f.defId]?.countsForAgeUp !== false) ? 180 : 0;
   const bank = savingForAge && (nearlyBanked || snap.tick >= saving.relaxUntil);
   const rushing = bank && p.age === 'dark';
   return {
     ageTechId,
     ageCost,
     savingForAge,
+    ageBlocked,
+    ageWoodReserve,
     foodFloor: bank ? (ageCost.food ?? 0) + (rushing ? 100 : 0)
       : savingForAge ? Math.max(100, Math.floor((ageCost.food ?? 0) / 2)) : 100,
     goldFloor: bank ? (ageCost.gold ?? 0) + (rushing ? 50 : 0)

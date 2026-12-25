@@ -15,6 +15,23 @@ describe('seven-level AI difficulty ladder', () => {
     }
   });
 
+  it('never gives a stronger tier a smaller Feudal economy', () => {
+    const levels = BOT_DIFFICULTIES.map((difficulty) => tuningFor(difficulty, 'standard'));
+    for (let i = 1; i < levels.length; i++) {
+      expect(levels[i].feudalVillagerTarget, BOT_DIFFICULTIES[i])
+        .toBeGreaterThanOrEqual(levels[i - 1].feudalVillagerTarget);
+    }
+  });
+
+  it('keeps the gentle tiers small until a match drags on', () => {
+    for (const difficulty of ['beginner', 'easy'] as const) {
+      const t = tuningFor(difficulty, 'standard');
+      expect(t.lateGameAt).toBeGreaterThanOrEqual(18 * 1200);
+      expect(t.lateArmyCap).toBeGreaterThan(t.armyCap);
+      expect(t.armyCap).toBeLessThanOrEqual(12);
+    }
+  });
+
   it('makes Hardcore a fully enabled, relentless controller', () => {
     const hardcore = tuningFor('hardcore', 'standard');
     expect(hardcore).toMatchObject({

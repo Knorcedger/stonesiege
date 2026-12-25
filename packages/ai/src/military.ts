@@ -9,7 +9,7 @@ import { AGES, FP } from '@bf/sim/types';
 import type { Command, Entity, EntityId, Fixed, Tick } from '@bf/sim/types';
 import type { Sighting } from './memory';
 import type { AgePlan, Ctx, Snapshot } from './snapshot';
-import { cheb, nearestSighting } from './snapshot';
+import { cheb, farmsOverdue, nearestSighting } from './snapshot';
 import type { BotRect } from './types';
 
 /** Idle military farther than this from the staging point are strays. */
@@ -83,8 +83,10 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   let waveEndedAt = 0;
   /** Cumulative military training orders — latches the skeleton-guard exemption. */
   let trainedTotal = 0;
-  /** Tick the current wave target was locked — sieges that stall time out. */
+  /** Tick the current siege last made headway (target locked, or visibly crumbling). */
   let waveTargetSince = -1;
+  /** Health of the besieged building when waveTargetSince was last (re)started. */
+  let siegeMark = Infinity;
   let defendTarget: EntityId = -1;
   let counterattackUntil = -1; // defender: attack window after repelling a raid
   let forced: { area: BotRect | null } | null = null;
@@ -97,6 +99,8 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   let progressKey = '';
   let progressBest = Infinity;
   let progressStrikes = 0;
+  /** The latest progress check found the vanguard gone: repelled, not blocked. */
+  let bounced = false;
   /** Objectives that produced zero progress -> tick they become eligible again. */
   const blacklist = new Map<EntityId, Tick>();
   let lastStrayOrderAt = -1000000; // straggler sweep throttle (once per reissue window)
@@ -111,6 +115,19 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   const ralliedTo = new Map<EntityId, string>();
   let resigned = false;
   let lastTrainAt = -100000; // trainCooldown throttle (easy)
+
+  /**
+   * Army cap and massing size right now. The two gentle tiers keep their small opening
+   * waves, but a match that drags on lets them grow: a player who never fights back must
+   * eventually lose, and a bot sitting on 5,000 food is not playing.
+   */
+  const armyScale = (tick: Tick): { cap: number; attack: number; late: boolean } => {
+    const t = ctx.tuning;
+    const late = t.lateGameAt > 0 && tick >= t.lateGameAt;
+    if (!late) return { cap: t.armyCap, attack: t.attackArmy, late };
+    const cap = Math.min(Math.max(t.armyCap, t.lateArmyCap), t.armyCap + Math.floor((tick - t.lateGameAt) / 1200));
+    return { cap, attack: Math.max(t.attackArmy, Math.floor((cap * 3) / 4)), late };
+  };
 
   /** Where the army masses: toward the known enemy, a short sortie from home. */
   const stagePoint = (snap: Snapshot): { x: number; y: number } => {
@@ -239,6 +256,7 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
 
   /** Two reissues without approach progress toward `dest` = unreachable. */
   const noteProgress = (military: Entity[], dest: { x: Fixed; y: Fixed }): boolean => {
+    bounced = false;
     const dx = Math.round(dest.x / FP);
     const dy = Math.round(dest.y / FP);
     let min = Infinity;
@@ -253,8 +271,12 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
       progressStrikes = 0;
       return false;
     }
-    if (min <= WAVE_STALL_NEAR || min < progressBest) {
-      progressBest = Math.min(progressBest, min);
+    // The front line jumping BACK means the vanguard died up there, not that the way is
+    // shut. Counting that as "no progress" struck the enemy Town Center off the list for
+    // six minutes after every repelled assault, and the army toured the map instead.
+    bounced = min >= progressBest + STRAGGLER_LEASH;
+    if (min <= WAVE_STALL_NEAR || min < progressBest || bounced) {
+      progressBest = min;
       progressStrikes = 0;
       return false;
     }
@@ -270,7 +292,7 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   const pickWaveTarget = (snap: Snapshot): Sighting | null => {
     // unreachable objectives sit out their blacklist window (purged in doWaves)
     const ok = (s: Sighting): boolean => !blacklist.has(s.id);
-    const enemyUnits = snap.enemyUnits.filter(ok);
+    const enemyUnits = snap.enemyUnits.filter((s) => ok(s) && !s.vacated);
     const enemyBuildings = snap.enemyBuildings.filter(ok);
     if (forced?.area) {
       const a = forced.area;
@@ -389,7 +411,7 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     // never even sustain) only delays the kill — attrition-stalemate fuel. Rams
     // waive it entirely: they grind a garrisoned TC no field escort could crack,
     // which is the exact failure the boost was compensating for.
-    const baseArmyNeed = launchedAnyWave ? t.attackArmy : t.openingArmy;
+    const baseArmyNeed = launchedAnyWave ? armyScale(snap.tick).attack : t.openingArmy;
     const justifiedBoost = snap.rams.length > 0
       ? 0
       : Math.min(armyNeedBoost, Math.max(0, enemyCombat * 2 - t.attackArmy));
@@ -435,14 +457,24 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
 
     const remembered = waveTarget >= 0 ? ctx.memory.get(waveTarget) : undefined;
     if (waveTarget >= 0 && remembered === undefined) armyNeedBoost = 0; // target died — progress
-    // SIEGE TIMEOUT: a building that has not fallen after 4 minutes is not falling
+    // the clock only runs while the walls hold: every 5% knocked off restarts it
+    if (remembered !== undefined && remembered.visibleNow
+      && (siegeMark - remembered.hp) * 20 >= (gameData.buildings[remembered.defId]?.hp ?? Infinity)) {
+      siegeMark = remembered.hp;
+      waveTargetSince = snap.tick;
+    }
+    // Overwhelming numbers against a known town never walk home: whatever the seen
+    // defenders are, this army beats them, and leaving only lets the town heal.
+    const overwhelming = t.counters >= 1 && military.length >= t.attackArmy * 2
+      && military.length >= enemyCombat * 2;
+    // SIEGE TIMEOUT: a building that has not budged for 4 minutes is not falling
     // to this wave — trickle-feeding reinforcements into a garrisoned TC's arrows
     // is pure attrition. Pull back, re-mass bigger (the failure boost), try again.
     // Forced waves drop the target instead of retreating and press the next one.
     // With RAMS on the field the timeout is waived: rams grind slowly but surely,
     // and aborting their siege every 4 minutes is why won games never ENDED.
     if (remembered !== undefined && remembered.kind === 'building'
-      && snap.rams.length === 0
+      && snap.rams.length === 0 && !overwhelming
       && snap.tick - waveTargetSince > 4800) {
       if (forced === null) {
         collapseWave(snap, cmds, stage);
@@ -456,7 +488,10 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     let current = waveTarget >= 0 ? ctx.memory.get(waveTarget) : undefined;
     const targetGone = current === undefined
       || (current.kind === 'unit' && !current.visibleNow
-        && snap.tick - current.tick > 1200);
+        && (current.vacated || snap.tick - current.tick > 1200))
+      // a unit is only ever the stopgap objective of a push that has no building to
+      // raze yet: hand over to the town the moment one is known
+      || (current.kind === 'unit' && forced === null && !t.raidEco && snap.enemyBuildings.length > 0);
     // re-issue every ~30 s: freshly trained units join the push, a cleared area gets
     // the next objective. A DEAD target re-picks immediately; a merely-stale one
     // waits for the normal cadence (else the picker thrashes the path budget).
@@ -472,15 +507,25 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
       waveDest = null;
       current = undefined;
     }
+    // REPELLED: the assault died under the walls and only recruits are left. Mass a new
+    // one instead of feeding it squad by squad — unless rams or sheer numbers carry on.
+    if (bounced && forced === null && snap.rams.length === 0 && !overwhelming
+      && remembered?.kind === 'building') {
+      collapseWave(snap, cmds, stage);
+      return true;
+    }
 
     const target = (targetGone || current === undefined ? null : current) ?? pickWaveTarget(snap);
     if (target) {
-      if (waveTarget !== target.id) waveTargetSince = snap.tick;
+      if (waveTarget !== target.id) {
+        waveTargetSince = snap.tick;
+        siegeMark = target.hp;
+      }
       waveTarget = target.id;
       waveDest = { x: target.x, y: target.y };
       waveOrderedAt = snap.tick;
       // REINFORCE IN SQUADS: recruits massing at the staging point hold there until
-      // ~regroupArmy of them exist, then join the push together. The old reissue
+      // a squad's worth of them exist, then join the push together. The old reissue
       // attack-moved every lone recruit solo across the map, where it died one-by-one
       // to the defense (live-watched: an idle player's single TC slew 31 trickled
       // arrivals). Units already afield keep pressing; scripted (forced) waves are
@@ -490,7 +535,10 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
       for (const e of military) {
         (cheb(e.tileX, e.tileY, stage.x, stage.y) <= STRAGGLER_LEASH ? rear : front).push(e);
       }
-      const joining = forced !== null || front.length === 0 || rear.length >= t.regroupArmy
+      // …and the squad grows with the wave: Hard and above used to release PAIRS, so
+      // the strongest armies were also the ones fed to the arrows two at a time
+      const squad = Math.max(t.regroupArmy, Math.ceil(armyScale(snap.tick).attack / 3));
+      const joining = forced !== null || front.length === 0 || rear.length >= squad
         ? military : front;
       const ids = joining.map((e) => e.id);
       const idSet = new Set(ids);
@@ -574,11 +622,14 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   const doProduction = (snap: Snapshot, plan: AgePlan, cmds: Command[]): void => {
     const t = ctx.tuning;
     const { p, stock } = snap;
+    const ageIdx = AGES.indexOf(p.age);
     if (p.pop >= p.popCap) return;
     // easy fields a small, beatable, SLOWLY-replaced army (GDD difficulty ladder)
-    if (snap.military.length >= t.armyCap) return;
-    if (t.trainCooldown > 0 && snap.tick - lastTrainAt < t.trainCooldown) return;
-    const ageIdx = AGES.indexOf(p.age);
+    const scale = armyScale(snap.tick);
+    if (snap.military.length >= scale.cap) return;
+    // …until a long match has left it with more food than it could ever need
+    const trainCooldown = scale.late && stock.food >= 600 ? Math.floor(t.trainCooldown / 3) : t.trainCooldown;
+    if (trainCooldown > 0 && snap.tick - lastTrainAt < trainCooldown) return;
     const researched = p.researchedTechs;
 
     // counter intel: composition of the SEEN enemy army (memory only — no cheating;
@@ -635,8 +686,19 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     const noWorkshop = t.siege && ageIdx >= 2 && (snap.own.siegeWorkshop?.length ?? 0) === 0;
     const wantRam = t.siege && (snap.own.siegeWorkshop?.length ?? 0) > 0
       && snap.rams.length < ramCap && snap.enemyBuildings.length > 0;
-    const goldReserve = wantRam ? 95 : 0;
-    const woodReserve = noWorkshop ? 200 : wantRam ? 220 : 0;
+    // the gentle tiers do no research, but a militiaman barely scratches a Town Center:
+    // their late game sets gold aside for the one upgrade that can bring a town down
+    const wantSwords = scale.late && !t.research && !researched.includes('manAtArmsUpgrade')
+      && ageIdx >= 1;
+    // (held from the workshop's first stone: monks used to take the first ram's gold)
+    const goldReserve = wantRam || noWorkshop ? 95 : wantSwords ? 60 : 0;
+    // fields before arrows: spending every log on archers left the town without farms
+    const woodReserve = noWorkshop ? 200 : wantRam ? 220
+      : guard ? 0 : Math.max(plan.ageWoodReserve, ageIdx === 1 && farmsOverdue(snap) ? 60 : 0);
+    // SIEGE ROOM: an army that fills the population limit first can never add the rams
+    // that would let it finish, so the last places are kept for them
+    const siegeRoom = t.siege && ageIdx >= 2 ? ramCap - snap.rams.length : 0;
+    const crowded = p.popCap - p.pop <= siegeRoom;
     // Each floor guards only its OWN resource: an archer (wood+gold) must keep
     // training while the bot banks 800 FOOD for Castle — the all-resource gate froze
     // EVERY military line for the whole saving window (the zero-army standard bug).
@@ -679,7 +741,8 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     /** Train the first affordable candidate (later entries are the trash fallback —
      *  when the gold runs dry the army keeps growing on food/wood units). */
     const train = (b: Entity, candidates: Array<string | null>): void => {
-      if (t.trainCooldown > 0 && snap.tick - lastTrainAt < t.trainCooldown) return;
+      if (crowded) return;
+      if (trainCooldown > 0 && snap.tick - lastTrainAt < trainCooldown) return;
       for (const defId of candidates) {
         if (defId === null) continue;
         const def = gameData.units[defId];
@@ -702,6 +765,10 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
 
     for (const b of snap.own.barracks ?? []) {
       if ((b.trainQueue?.length ?? 0) !== 0) continue;
+      if (wantSwords && stock.food >= foodFloor + 200 && stock.gold >= goldFloor + 40) {
+        cmds.push({ kind: 'research', player, buildingId: b.id, techId: 'manAtArmsUpgrade' });
+        continue;
+      }
       if (tryUpgrade(b, t.counters >= 2
         ? ['manAtArmsUpgrade', 'pikemanUpgrade', 'longswordsmanUpgrade']
         : ['manAtArmsUpgrade'])) continue;
@@ -726,7 +793,7 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     }
     for (const b of snap.own.monastery ?? []) {
       if ((b.trainQueue?.length ?? 0) !== 0) continue;
-      if (snap.monks.length < 2 && stock.gold >= goldFloor + goldReserve + 150) {
+      if (!crowded && snap.monks.length < 2 && stock.gold >= goldFloor + goldReserve + 150) {
         cmds.push({ kind: 'train', player, buildingId: b.id, defId: 'monk' });
       }
     }
@@ -849,7 +916,7 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
           && !(guardIds?.has(e.id) ?? false)
           && cheb(e.tileX, e.tileY, Math.round(dest.x / FP), Math.round(dest.y / FP)) > STRAGGLER_LEASH
           // recruits massing at the staging point during a wave are NOT strays —
-          // doWaves releases them as a squad at regroupArmy size; sweeping them
+          // doWaves releases them as a squad; sweeping them
           // here marched every lone recruit solo into the enemy's arrows
           && !(waveActive && cheb(e.tileX, e.tileY, stage.x, stage.y) <= STRAGGLER_LEASH)
           && !(scoutScouting && e.id === snap.scout!.id));
