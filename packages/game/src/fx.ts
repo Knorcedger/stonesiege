@@ -140,8 +140,9 @@ export class FxLayer {
   constructor(private assets: GameAssets, private humanPlayer: PlayerId) {
     this.ground.sortableChildren = true;
     // Conversion beams and particles share the layer above the troops.
-    this.beamGfx.addChild(this.particles.container);
-    this.air.addChild(this.beamGfx);
+    const persistent = new Container();
+    persistent.addChild(this.beamGfx, this.particles.container);
+    this.air.addChild(persistent);
   }
 
   /** Effects obey the fog: only what happens on a tile in sight right now is drawn. */
