@@ -8,7 +8,8 @@
 // nodes already claimed to slot capacity by other gatherers' intents are skipped.
 // AoE2 etiquette: ONE gatherer per tree, several per mine/bush — an extra arriving at
 // a full node bumps to the nearest free same-task node (AoE2 lumberjack behavior),
-// queueing politely only when nothing nearby is free. Hunting: live huntables are
+// queueing politely only when nothing nearby is free. A villager who cannot get to a
+// target tries the next one nearby, and keeps the job while any is reachable. Hunting: live huntables are
 // struck down first (villager attacks), then the carcass is eaten like a food node
 // (rot lives in animals.ts). Farms feed exactly one farmer; an EXPIRED farm keeps its
 // farmer — they bank any load, then wait at the fallow plot for an auto/manual reseed.
@@ -20,11 +21,13 @@ import { gameData } from '@bf/data';
 import type { GatherTask } from '@bf/data';
 import { FP, GAIA, TICKS_PER_SECOND } from './types';
 import type { Command, Entity, EntityId, PlayerId, ResourceType, SimEvent } from './types';
-import { adjacentToFootprint, distToFootprintFp, facingFromDelta } from './internal';
+import {
+  adjacentToFootprint, distToFootprintFp, facingFromDelta, isTileWalkableForPlayer,
+} from './internal';
 import type { GatherInfo, SimState } from './internal';
 import { removeEntity, stumpify } from './entities';
 import { resolveUnitStats } from './stats';
-import { orderMove, orderMoveToFootprint } from './path';
+import { orderMove, orderMoveToFootprint, reachableTiles } from './path';
 import { cancelQueuedBuilds } from './construction';
 import { applyHit, meleeDamage } from './damage';
 import { onFarmExhausted } from './farms';
@@ -38,8 +41,18 @@ export const ACC_PER_UNIT = RES_SCALE * TICKS_PER_SECOND;
 const RETARGET_RADIUS = 8;
 /** Lumberjacks remember the wider local forest instead of stopping at its first edge. */
 const WOOD_RETARGET_RADIUS = 16;
-/** Approach attempts for static targets (nodes, farms, drop-offs) before giving up. */
-const STATIC_RETRIES = 8;
+/** Extra farmers look this far for an own farm nobody works. */
+const FARM_RETARGET_RADIUS = 12;
+/** Approach attempts for static targets (nodes, farms, drop-offs) before trying another. */
+const STATIC_RETRIES = 5;
+/** Each further attempt waits this much longer, so a passing crowd has time to clear. */
+const RETRY_GAP_STEP_TICKS = TICKS_PER_SECOND / 4;
+/** Wait before starting over when every reachable candidate is merely crowded. */
+const CROWDED_WAIT_TICKS = 2 * TICKS_PER_SECOND;
+/** A queued villager forgets failed targets this often: felled trees open new ways in. */
+const FAILED_FORGET_TICKS = 10 * TICKS_PER_SECOND;
+/** Arriving this close (tiles) to a remembered resource is close enough to look around. */
+const SEARCH_ARRIVAL_TILES = 2;
 /** Live prey runs around — hunters persist much longer. */
 const PREY_RETRIES = 60;
 /** A gatherer queued at a full node re-scans for a free node every N ticks. */
@@ -91,6 +104,9 @@ export function classifyGatherTarget(
   return { kind: 'carcass', task: 'hunt', resourceType: 'food', size: 1 };
 }
 
+/** What a retargeting villager is after: the same task, or any source of a resource. */
+type GatherWant = { task: GatherTask } | { resourceTypes: readonly ResourceType[] };
+
 function freshInfo(task: GatherTask | null, target: Entity | null): GatherInfo {
   return {
     acc: 0, retries: 0, depositing: false, dropoffId: undefined, nextAttackTick: 0,
@@ -109,6 +125,58 @@ function orderGatherApproach(
   orderMove(state, [...unitIds], target.x, target.y);
 }
 
+/** A gatherer's bookkeeping, created on demand: some jobs arrive as a bare intent. */
+export function gatherInfoOf(state: SimState, e: Entity, targetId: EntityId): GatherInfo {
+  let info = state.gather.get(e.id);
+  if (!info) {
+    info = freshInfo(null, state.entities.get(targetId) ?? null);
+    state.gather.set(e.id, info);
+  }
+  return info;
+}
+
+/** Put one worker on a live target (bookkeeping only; the caller orders the walk). */
+function setGatherJob(state: SimState, e: Entity, target: Entity, view: TargetView): void {
+  e.intent = { kind: 'gather', targetId: target.id };
+  e.targetId = undefined;
+  state.gather.set(e.id, freshInfo(view.task, target));
+}
+
+/** Task one worker onto a live target and send it walking. */
+export function startGathering(state: SimState, e: Entity, target: Entity): void {
+  const view = classifyGatherTarget(state, target, e.player);
+  if (!view) return;
+  setGatherJob(state, e, target, view);
+  orderGatherApproach(state, [e.id], target, view);
+}
+
+/**
+ * Send one worker to where a resource used to be. It looks around that tile for more of
+ * the same type once it gets there, and stops there if it finds none.
+ */
+export function startGatherSearch(
+  state: SimState, e: Entity, targetId: EntityId, type: ResourceType, tileX: number, tileY: number,
+): void {
+  e.intent = { kind: 'gather', targetId };
+  e.targetId = undefined;
+  state.gather.set(e.id, {
+    ...freshInfo(null, null), lastX: tileX, lastY: tileY, searchType: type,
+  });
+  orderMove(state, [e.id], tileX * FP + FP / 2, tileY * FP + FP / 2);
+}
+
+/** The living worker holding a farm, if any (farms feed exactly one). */
+export function farmClaimantOf(
+  state: SimState, farm: Entity, player: PlayerId, except?: EntityId,
+): EntityId | undefined {
+  for (const e of state.entities.values()) {
+    if (e.kind === 'unit' && e.id !== except && e.player === player && e.hp > 0
+      && e.garrisonedIn === undefined
+      && e.intent?.kind === 'gather' && e.intent.targetId === farm.id) return e.id;
+  }
+  return undefined;
+}
+
 /** gather command: task every selected worker onto the target and send them walking. */
 export function handleGather(state: SimState, cmd: GatherCmd, cancelBuildQueue = true): void {
   const target = state.entities.get(cmd.targetId);
@@ -118,11 +186,8 @@ export function handleGather(state: SimState, cmd: GatherCmd, cancelBuildQueue =
   const seen = new Set<EntityId>();
   // Farms are single-worker plots. Preserve an existing live claimant; if the
   // plot is free, the first valid worker in this command claims it.
-  let farmClaimant = view.kind === 'farm'
-    ? [...state.entities.values()].find((e) => e.kind === 'unit' && e.player === cmd.player
-      && e.hp > 0 && e.garrisonedIn === undefined
-      && e.intent?.kind === 'gather' && e.intent.targetId === target.id)?.id
-    : undefined;
+  let farmClaimant = view.kind === 'farm' ? farmClaimantOf(state, target, cmd.player) : undefined;
+  const spread: EntityId[] = []; // workers sent to a neighbouring farm instead
   for (const id of cmd.units) {
     if (seen.has(id)) continue;
     seen.add(id);
@@ -130,23 +195,30 @@ export function handleGather(state: SimState, cmd: GatherCmd, cancelBuildQueue =
     if (!e || e.kind !== 'unit' || e.player !== cmd.player || e.hp <= 0) continue;
     if (e.garrisonedIn !== undefined) continue;
     if (!gameData.units[e.defId]?.gather) continue; // workers only
+    let mine: Entity = target;
     if (view.kind === 'farm') {
-      if (farmClaimant !== undefined && farmClaimant !== e.id) continue;
-      farmClaimant = e.id;
+      if (farmClaimant !== undefined && farmClaimant !== e.id) {
+        // Someone else works this plot: take the nearest own farm nobody works.
+        const free: Entity | null = findGatherTargetNear(state, e, { task: 'farm' }, target.tileX, target.tileY);
+        if (!free) continue;
+        mine = free;
+      } else {
+        farmClaimant = e.id;
+      }
     }
-    e.intent = { kind: 'gather', targetId: target.id };
-    e.targetId = undefined;
+    setGatherJob(state, e, mine, view);
     state.fleeing.delete(id);
     state.buildRetries.delete(id);
     state.combat.delete(id); // an explicit gather order overrides a fight
     state.garrisoning.delete(id);
-    state.gather.set(id, freshInfo(view.task, target));
-    movers.push(id);
+    if (mine === target) movers.push(id);
+    else {
+      spread.push(id);
+      orderGatherApproach(state, [id], mine, view);
+    }
   }
-  if (movers.length > 0) {
-    if (cancelBuildQueue) cancelQueuedBuilds(state, movers);
-    orderGatherApproach(state, movers, target, view);
-  }
+  if (cancelBuildQueue) cancelQueuedBuilds(state, [...movers, ...spread]);
+  if (movers.length > 0) orderGatherApproach(state, movers, target, view);
 }
 
 /** Deplete a node: trees leave a stump and unblock their tile, everything else vanishes. */
@@ -198,28 +270,60 @@ function countGatherIntents(state: SimState, player: PlayerId, excludeId: Entity
   return counts;
 }
 
+function retargetRadius(task: GatherTask): number {
+  return task === 'wood' ? WOOD_RETARGET_RADIUS
+    : task === 'farm' ? FARM_RETARGET_RADIUS : RETARGET_RADIUS;
+}
+
 /**
- * Auto-continue: nearest same-task target around the depleted/full node's last tile.
- * Nodes already claimed to slot capacity by other gatherers' intents are skipped, so
- * a displaced group fans out across nodes instead of recreating the pile-up.
+ * Can `player` stand next to this node? Trees deep inside a forest have no open tile
+ * around them. With `reachable`, that open tile must also be one the villager can get to.
  */
-function findNearbyTarget(state: SimState, villager: Entity, task: GatherTask, cx: number, cy: number): Entity | null {
-  if (task === 'farm') return null; // farmers wait at their fallow plot instead
+function hasOpenSide(
+  state: SimState, t: Entity, view: TargetView, player: PlayerId, reachable?: Uint8Array,
+): boolean {
+  if (view.kind !== 'node' && !reachable) return true; // farms and animals never block
+  const lo = view.kind === 'node' ? 1 : 0;
+  for (let y = t.tileY - lo; y < t.tileY + view.size + lo; y++) {
+    for (let x = t.tileX - lo; x < t.tileX + view.size + lo; x++) {
+      if (!isTileWalkableForPlayer(state, x, y, player)) continue;
+      if (!reachable || reachable[y * state.map.width + x]) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The one "find similar work near this tile" rule, shared by auto-continue, full or
+ * unreachable targets, finished drop-off builders, rally points and shelter release.
+ * Nodes already claimed to slot capacity by other gatherers' intents rank behind free
+ * ones, so a displaced group fans out instead of recreating the pile-up. Farms are only
+ * offered when nobody works them.
+ */
+export function findGatherTargetNear(
+  state: SimState, villager: Entity, want: GatherWant, cx: number, cy: number,
+  excluded: readonly EntityId[] = [], reachable?: Uint8Array,
+): Entity | null {
   const intents = countGatherIntents(state, villager.player, villager.id);
   let bestFree: Entity | null = null;
   let bestFreeD = Infinity;
   let bestOccupied: Entity | null = null;
   let bestOccupiedD = Infinity;
-  const radius = task === 'wood' ? WOOD_RETARGET_RADIUS : RETARGET_RADIUS;
   for (const t of state.entities.values()) {
     const view = classifyGatherTarget(state, t, villager.player);
-    if (!view || view.task !== task) continue;
+    if (!view) continue;
+    if ('task' in want ? view.task !== want.task
+      : !want.resourceTypes.includes(view.resourceType)) continue;
     const dx = t.tileX - cx, dy = t.tileY - cy;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) > radius) continue;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > retargetRadius(view.task)) continue;
     const dd = dx * dx + dy * dy;
     const occupied = view.kind !== 'prey' && (intents.get(t.id) ?? 0) >= slotCapOf(view);
-    if (!occupied && dd < bestFreeD) { bestFreeD = dd; bestFree = t; }
-    if (occupied && dd < bestOccupiedD) { bestOccupiedD = dd; bestOccupied = t; }
+    if (occupied && view.kind === 'farm') continue;
+    if (dd >= (occupied ? bestOccupiedD : bestFreeD)) continue;
+    if (excluded.includes(t.id)) continue;
+    if (!hasOpenSide(state, t, view, villager.player, reachable)) continue;
+    if (occupied) { bestOccupiedD = dd; bestOccupied = t; }
+    else { bestFreeD = dd; bestFree = t; }
   }
   // Prefer an unclaimed tree, but if every nearby tree already has a lumberjack,
   // queue on the nearest one instead of dropping the woodcutting job entirely.
@@ -260,20 +364,102 @@ function startDeposit(state: SimState, e: Entity, info: GatherInfo): void {
 }
 
 function onTargetLost(state: SimState, e: Entity, info: GatherInfo): void {
-  const next = info.task ? findNearbyTarget(state, e, info.task, info.lastX, info.lastY) : null;
-  if (next) {
-    e.intent = { kind: 'gather', targetId: next.id };
-    info.retries = 0;
-    info.depositing = false;
-    orderGatherApproach(state, [e.id], next, classifyGatherTarget(state, next, e.player)!);
-    return;
-  }
+  const next = info.task
+    ? findGatherTargetNear(
+      state, e, { task: info.task }, info.lastX, info.lastY, info.failedTargetIds,
+    )
+    : null;
+  if (next) { retarget(state, e, info, next); return; }
+  finishJob(state, e, info);
+}
+
+/** Move an ongoing job to another live target. */
+function retarget(state: SimState, e: Entity, info: GatherInfo, next: Entity): void {
+  e.intent = { kind: 'gather', targetId: next.id };
+  info.retries = 0;
+  info.nextRetryTick = undefined;
+  info.depositing = false;
+  orderGatherApproach(state, [e.id], next, classifyGatherTarget(state, next, e.player)!);
+}
+
+/** Nothing left to work on: bank any load, then stand down. */
+function finishJob(state: SimState, e: Entity, info: GatherInfo): void {
   if (e.carrying && e.carrying.amount > 0) {
     info.finishAfterDeposit = true;
     startDeposit(state, e, info);
     return;
   }
   release(state, e);
+}
+
+/**
+ * The current target could not be approached. Try the next one nearby that this villager
+ * can really walk to. If all of those failed too they are only crowded, so keep the job
+ * and start over shortly; give the job up only when nothing is reachable.
+ */
+function onTargetUnreachable(state: SimState, e: Entity, info: GatherInfo, target: Entity): void {
+  const failed = info.failedTargetIds ?? [];
+  if (!failed.includes(target.id)) failed.push(target.id);
+  info.failedTargetIds = failed;
+  const want: GatherWant = { task: info.task! };
+  const reachable = reachableTiles(state, e.player, e.tileX, e.tileY);
+  const search = (excluded: readonly EntityId[]): Entity | null =>
+    findGatherTargetNear(state, e, want, info.lastX, info.lastY, excluded, reachable);
+  const next = search(failed);
+  if (next) { retarget(state, e, info, next); return; }
+  const crowded = search([]);
+  if (crowded) {
+    info.failedTargetIds = undefined;
+    info.retries = 0;
+    info.nextRetryTick = state.tick + CROWDED_WAIT_TICKS;
+    e.intent = { kind: 'gather', targetId: crowded.id };
+    e.activity = 'idle';
+    return;
+  }
+  finishJob(state, e, info);
+}
+
+/** Every drop-off failed: true when one is reachable after all, so it was only crowded. */
+function anyDropoffReachable(state: SimState, e: Entity, type: ResourceType): boolean {
+  const reachable = reachableTiles(state, e.player, e.tileX, e.tileY);
+  const { width, height } = state.map;
+  for (const b of state.entities.values()) {
+    if (b.kind !== 'building' || b.player !== e.player || b.hp <= 0) continue;
+    if ((b.buildProgress ?? 1000) < 1000) continue;
+    const def = gameData.buildings[b.defId];
+    if (!def?.dropOffFor?.includes(type)) continue;
+    for (let y = Math.max(0, b.tileY - 1); y <= Math.min(height - 1, b.tileY + def.size); y++) {
+      for (let x = Math.max(0, b.tileX - 1); x <= Math.min(width - 1, b.tileX + def.size); x++) {
+        if (reachable[y * width + x]) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Walking to a resource that is no longer there; look around for more on arrival. */
+function stepSearch(state: SimState, e: Entity, info: GatherInfo, type: ResourceType): void {
+  const away = Math.max(Math.abs(e.tileX - info.lastX), Math.abs(e.tileY - info.lastY));
+  if (away > SEARCH_ARRIVAL_TILES) {
+    if (state.motion.has(e.id)) return;
+    if (info.retries < STATIC_RETRIES) {
+      if (state.tick < (info.nextRetryTick ?? 0)) return;
+      info.retries++;
+      info.nextRetryTick = state.tick + info.retries * RETRY_GAP_STEP_TICKS;
+      orderMove(state, [e.id], info.lastX * FP + FP / 2, info.lastY * FP + FP / 2);
+      return;
+    }
+  }
+  info.searchType = undefined;
+  const next = findGatherTargetNear(
+    state, e, { resourceTypes: [type] }, info.lastX, info.lastY, [],
+    reachableTiles(state, e.player, e.tileX, e.tileY),
+  );
+  if (next) { retarget(state, e, info, next); return; }
+  // Nothing here: finish the walk as a plain move and stop on the spot.
+  e.intent = undefined;
+  state.gather.delete(e.id);
+  if (!state.motion.has(e.id)) e.activity = 'idle';
 }
 
 function stepDeposit(state: SimState, e: Entity, info: GatherInfo, events: SimEvent[]): void {
@@ -323,12 +509,19 @@ function stepDeposit(state: SimState, e: Entity, info: GatherInfo, events: SimEv
     return;
   }
   if (!state.motion.has(e.id)) {
+    if (state.tick < (info.nextRetryTick ?? 0)) return;
     if (info.retries >= STATIC_RETRIES) {
       const failed = info.failedDropoffIds ?? [];
       if (!failed.includes(drop.id)) failed.push(drop.id);
       info.failedDropoffIds = failed;
       const next = nearestDropoff(state, e, e.carrying.type, failed);
-      if (!next) { release(state, e); return; }
+      if (!next) {
+        if (!anyDropoffReachable(state, e, e.carrying.type)) { release(state, e); return; }
+        info.failedDropoffIds = undefined;
+        info.retries = 0;
+        info.nextRetryTick = state.tick + CROWDED_WAIT_TICKS;
+        return;
+      }
       info.dropoffId = next.id;
       info.retries = 0;
       const nextSize = gameData.buildings[next.defId]?.size ?? 1;
@@ -337,6 +530,7 @@ function stepDeposit(state: SimState, e: Entity, info: GatherInfo, events: SimEv
       return;
     }
     info.retries++;
+    info.nextRetryTick = state.tick + info.retries * RETRY_GAP_STEP_TICKS;
     orderMoveToFootprint(state, [e.id], drop.tileX, drop.tileY, size);
   }
   if (e.activity === 'moving') e.activity = 'carrying'; // renderer: carry walk
@@ -362,9 +556,15 @@ function approach(state: SimState, e: Entity, info: GatherInfo, target: Entity, 
     }
     return;
   }
+  if (state.tick < (info.nextRetryTick ?? 0)) return;
   const cap = view.kind === 'prey' ? PREY_RETRIES : STATIC_RETRIES;
-  if (info.retries >= cap) { release(state, e); return; }
+  if (info.retries >= cap || !hasOpenSide(state, target, view, e.player)) {
+    onTargetUnreachable(state, e, info, target);
+    return;
+  }
   info.retries++;
+  // prey keeps moving, so a hunter re-aims at once
+  if (view.kind !== 'prey') info.nextRetryTick = state.tick + info.retries * RETRY_GAP_STEP_TICKS;
   orderGatherApproach(state, [e.id], target, view);
 }
 
@@ -409,7 +609,17 @@ function stepWorker(
   state: SimState, e: Entity, info: GatherInfo, slots: Map<EntityId, number>,
   farmClaims: Map<EntityId, EntityId>, events: SimEvent[],
 ): void {
+  if (info.yielding) {
+    // Walking off a building site (construction.ts) outranks work. Going straight back
+    // could re-enter the still-open site and keep it from ever starting.
+    const site = state.entities.get(info.yielding.siteId);
+    if (site?.foundationPendingClearance && state.tick < info.yielding.until) return;
+    info.yielding = undefined;
+    info.retries = 0;
+    info.nextRetryTick = undefined;
+  }
   if (info.depositing) { stepDeposit(state, e, info, events); return; }
+  if (info.searchType !== undefined) { stepSearch(state, e, info, info.searchType); return; }
 
   const intent = e.intent as Extract<NonNullable<Entity['intent']>, { kind: 'gather' }>;
   const target = state.entities.get(intent.targetId);
@@ -425,8 +635,10 @@ function stepWorker(
       const size = gameData.buildings[target.defId]?.size ?? 1;
       if (!adjacentToFootprint(e, target.tileX, target.tileY, size)) {
         if (!state.motion.has(e.id)) {
-          if (info.retries >= STATIC_RETRIES) { release(state, e); return; }
+          if (state.tick < (info.nextRetryTick ?? 0)) return;
+          if (info.retries >= STATIC_RETRIES) { onTargetUnreachable(state, e, info, target); return; }
           info.retries++;
+          info.nextRetryTick = state.tick + info.retries * RETRY_GAP_STEP_TICKS;
           orderMove(state, [e.id], target.x, target.y);
         }
         return;
@@ -453,6 +665,12 @@ function stepWorker(
     // starts harvesting merely because the real farmer is walking to the TC.
     const claimant = farmClaims.get(target.id);
     if (claimant !== e.id) {
+      if ((state.tick + e.id) % BUMP_STAGGER === 0) {
+        const free = findGatherTargetNear(
+          state, e, { task: 'farm' }, target.tileX, target.tileY, info.failedTargetIds,
+        );
+        if (free) { retarget(state, e, info, free); return; }
+      }
       state.motion.delete(e.id);
       e.activity = 'idle';
       return;
@@ -486,14 +704,12 @@ function stepWorker(
   if (used >= slotCap) {
     // AoE2 lumberjack etiquette: bump to a nearby free same-task node instead of
     // idling (staggered scan — the intent-count sweep is O(entities))
+    if ((state.tick + e.id) % FAILED_FORGET_TICKS === 0) info.failedTargetIds = undefined;
     if ((state.tick + e.id) % BUMP_STAGGER === 0) {
-      const next = findNearbyTarget(state, e, view.task, target.tileX, target.tileY);
-      if (next && next.id !== target.id) {
-        e.intent = { kind: 'gather', targetId: next.id };
-        info.retries = 0;
-        orderGatherApproach(state, [e.id], next, classifyGatherTarget(state, next, e.player)!);
-        return;
-      }
+      const next = findGatherTargetNear(
+        state, e, { task: view.task }, target.tileX, target.tileY, info.failedTargetIds,
+      );
+      if (next && next.id !== target.id) { retarget(state, e, info, next); return; }
     }
     // nothing free nearby: queue politely beside the node until the slot frees
     state.motion.delete(e.id);
@@ -501,6 +717,8 @@ function stepWorker(
     return;
   }
   slots.set(target.id, used + 1);
+  info.failedTargetIds = undefined;
+  info.nextRetryTick = undefined;
 
   if (view.kind === 'farm') {
     if (info.farmRepositioning && !state.motion.has(e.id)) {
@@ -569,12 +787,6 @@ export function tickGathering(state: SimState, events: SimEvent[]): void {
   for (const e of state.entities.values()) {
     if (e.kind !== 'unit' || e.hp <= 0 || e.garrisonedIn !== undefined) continue;
     if (e.intent?.kind !== 'gather') continue;
-    let info = state.gather.get(e.id);
-    if (!info) {
-      // rally-onto-resource intent (production) arrives without bookkeeping
-      info = freshInfo(null, state.entities.get(e.intent.targetId) ?? null);
-      state.gather.set(e.id, info);
-    }
-    stepWorker(state, e, info, slots, farmClaims, events);
+    stepWorker(state, e, gatherInfoOf(state, e, e.intent.targetId), slots, farmClaims, events);
   }
 }

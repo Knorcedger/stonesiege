@@ -6,6 +6,17 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Villagers no longer drop their job and stand idle when they cannot get to a resource. In a crowd
+  at a forest edge they wait a moment, then take the next tree they can reach, and they only give
+  up when nothing similar is reachable nearby.
+- Villagers who finish a lumber camp, mill, or mining camp start on the nearest matching resource.
+  A group sent to one farm spreads out over the free farms around it. Placing a building where a
+  villager is working moves them aside without making them forget the job.
+- A rally point on a resource that has run out sends new villagers to the next one nearby, and a
+  rally on a farm that already has a farmer sends them to a free farm. Soldiers rallied to a
+  resource simply walk there.
+- Rally points set on open ground work again. The game confirmed them but never applied them.
+
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs

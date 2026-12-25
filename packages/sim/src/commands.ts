@@ -66,7 +66,7 @@ const REQUIRED: Record<Command['kind'], readonly string[]> = {
  */
 function wellFormedCommand(kind: Command['kind'], cmd: Record<string, unknown>): boolean {
   for (const f of REQUIRED[kind]) {
-    if (!(f in cmd)) return false;
+    if (cmd[f] === undefined) return false;
   }
   if ('units' in cmd) {
     const u = cmd.units;
@@ -82,7 +82,7 @@ function wellFormedCommand(kind: Command['kind'], cmd: Record<string, unknown>):
   // index would land a non-integer into state and break the determinism/snapshot
   // contract, so reject non-integers here, not merely non-finite values.
   for (const f of NUMERIC_FIELDS) {
-    if (f in cmd && !Number.isInteger(cmd[f] as number)) return false;
+    if (cmd[f] !== undefined && !Number.isInteger(cmd[f] as number)) return false;
   }
   if ('requestId' in cmd && cmd.requestId !== undefined
     && (!Number.isSafeInteger(cmd.requestId) || (cmd.requestId as number) <= 0)) return false;
@@ -242,7 +242,13 @@ const handleSetRally: Handler<'setRally'> = (state, cmd) => {
     building.rally = { x: cmd.x, y: cmd.y };
     return;
   }
-  building.rally = { x: cmd.x, y: cmd.y, targetId: cmd.targetId };
+  const target = cmd.targetId !== undefined ? state.entities.get(cmd.targetId) : undefined;
+  building.rally = {
+    x: cmd.x, y: cmd.y, targetId: cmd.targetId,
+    ...(target?.kind === 'resource' && target.resourceType !== undefined
+      ? { resourceType: target.resourceType, tileX: target.tileX, tileY: target.tileY }
+      : {}),
+  };
 };
 
 const handleDeleteEntity: Handler<'deleteEntity'> = (state, cmd, events) => {

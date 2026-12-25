@@ -298,7 +298,7 @@ describe('construction', () => {
     expect(house.buildProgress).toBeGreaterThan(0);
   });
 
-  it('site clearance overrides a bystander task and spreads occupants across exit tiles', () => {
+  it('site clearance interrupts a bystander task and spreads occupants across exit tiles', () => {
     const game = createGame(scenarioConfig(8, grassMap(40, 40), [
       { defId: 'villager', player: HUMAN, tileX: 10, tileY: 10, ref: 'builder' },
       { defId: 'villager', player: HUMAN, tileX: 12, tileY: 10, ref: 'worker' },
@@ -314,8 +314,8 @@ describe('construction', () => {
 
     game.advance([{ kind: 'build', player: HUMAN, units: [builder], defId: 'house', tileX: 12, tileY: 10 }]);
 
-    expect(game.state.entities.get(worker)!.intent).toBeUndefined();
-    expect(state.gather.has(worker)).toBe(false);
+    // the job survives, but the walk off the site comes first
+    expect(game.state.entities.get(worker)!.intent?.kind).toBe('gather');
     const workerMotion = state.motion.get(worker)!;
     const idleMotion = state.motion.get(idle)!;
     expect([workerMotion.targetX, workerMotion.targetY]).not.toEqual([idleMotion.targetX, idleMotion.targetY]);

@@ -179,6 +179,10 @@ const gatherPairs = (m: ReadonlyMap<number, GatherInfo>): Array<[number, GatherI
     ...(g.farmSpotIndex !== undefined ? { farmSpotIndex: g.farmSpotIndex } : {}),
     ...(g.nextFarmMoveTick !== undefined ? { nextFarmMoveTick: g.nextFarmMoveTick } : {}),
     ...(g.farmRepositioning !== undefined ? { farmRepositioning: g.farmRepositioning } : {}),
+    ...(g.failedTargetIds !== undefined ? { failedTargetIds: [...g.failedTargetIds] } : {}),
+    ...(g.nextRetryTick !== undefined ? { nextRetryTick: g.nextRetryTick } : {}),
+    ...(g.searchType !== undefined ? { searchType: g.searchType } : {}),
+    ...(g.yielding !== undefined ? { yielding: { ...g.yielding } } : {}),
   }]);
 
 export function serializeSimState(state: SimState): GameSnapshot {

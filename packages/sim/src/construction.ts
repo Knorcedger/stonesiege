@@ -17,9 +17,12 @@ import {
   releaseCompletedFarmFootprint, spawnEntity,
 } from './entities';
 import { orderMove, orderMoveToFootprint } from './path';
+import { findGatherTargetNear, gatherInfoOf, startGathering } from './gather';
 
 /** buildRate is a float factor in the data (villager = 1); scale to integers for determinism. */
 const RATE_SCALE = 10;
+/** Longest a displaced gatherer waits beside a building site before going back to work. */
+const YIELD_MAX_TICKS = 5 * TICKS_PER_SECOND;
 type BuildCmd = Extract<Command, { kind: 'build' }>;
 
 /** Any explicit non-queued order cancels a villager's pending Shift-build chain. */
@@ -160,10 +163,10 @@ function footprintRingTiles(
 function walkUnitsOffFootprint(
   state: SimState,
   units: Entity[],
-  tileX: number,
-  tileY: number,
+  site: Entity,
   size: number,
 ): void {
+  const { tileX, tileY } = site;
   const available = footprintRingTiles(state, tileX, tileY, size);
   if (available.length === 0 || units.length === 0) return;
   const assignments = new Map<string, { spot: { x: number; y: number }; ids: EntityId[] }>();
@@ -171,14 +174,20 @@ function walkUnitsOffFootprint(
     // Leaving a newly reserved building site takes priority over combat/reflex paths.
     state.combat.delete(e.id);
     state.garrisoning.delete(e.id);
+    e.intent ??= state.fleeing.get(e.id)?.savedIntent;
     state.fleeing.delete(e.id);
     e.targetId = undefined;
     // Preserve every construction assignment, including a builder who happened
     // to be standing here while raising a DIFFERENT foundation. The clearance
     // walk is temporary; once outside, tickConstruction sends that villager back
-    // to the remembered site. Non-build jobs are cancelled so they cannot
-    // overwrite the mandatory exit later in this tick.
-    if (e.intent?.kind !== 'build') {
+    // to the remembered site. Gatherers keep their job as well; the gathering pass
+    // leaves them alone until the site is clear. Other jobs are cancelled so they
+    // cannot overwrite the mandatory exit later in this tick.
+    if (e.intent?.kind === 'gather') {
+      gatherInfoOf(state, e, e.intent.targetId).yielding = {
+        siteId: site.id, until: state.tick + YIELD_MAX_TICKS,
+      };
+    } else if (e.intent?.kind !== 'build') {
       e.intent = undefined;
       state.gather.delete(e.id);
       state.buildRetries.delete(e.id);
@@ -296,7 +305,7 @@ export function handleBuild(state: SimState, cmd: BuildCmd, events: SimEvent[]):
     const waiters = new Map(activeBuilders.map((b) => [b.id, b]));
     for (const e of occupants) waiters.set(e.id, e);
     walkUnitsOffFootprint(
-      state, [...waiters.values()], foundation.tileX, foundation.tileY, def.size,
+      state, [...waiters.values()], foundation, def.size,
     );
   } else {
     orderMoveToFootprint(
@@ -319,7 +328,7 @@ export function tickConstruction(state: SimState, events: SimEvent[]): void {
       // construction command must never redirect another player's unit.
       const stopped = occupants.filter((e) =>
         (e.player === site.player || e.player === GAIA) && !state.motion.has(e.id));
-      walkUnitsOffFootprint(state, stopped, site.tileX, site.tileY, size);
+      walkUnitsOffFootprint(state, stopped, site, size);
       continue;
     }
     activateFoundationFootprint(state, site);
@@ -414,7 +423,14 @@ export function tickConstruction(state: SimState, events: SimEvent[]): void {
             continue;
           }
           // AoE2 behavior: a finished builder auto-joins a nearby own foundation, else idles
-          autoJoinNearbyFoundation(state, e);
+          if (autoJoinNearbyFoundation(state, e)) continue;
+          // Nothing left to build here: work the resource this drop-off was placed for.
+          const accepts = gameData.buildings[site.defId]?.dropOffFor;
+          if (!accepts || gameData.units[e.defId]?.gather === undefined) continue;
+          const node = findGatherTargetNear(
+            state, e, { resourceTypes: accepts }, site.tileX, site.tileY,
+          );
+          if (node) startGathering(state, e, node);
         }
       }
     }
@@ -445,8 +461,8 @@ function startNextQueuedFoundation(state: SimState, builder: Entity): boolean {
 /** Auto-join: how far (tiles) a finished builder looks for the next own foundation. */
 const AUTO_JOIN_RADIUS = 4;
 
-/** Send a just-released builder to the nearest own foundation within a short radius. */
-function autoJoinNearbyFoundation(state: SimState, builder: Entity): void {
+/** Send a just-released builder to the nearest own foundation in a short radius, if any. */
+function autoJoinNearbyFoundation(state: SimState, builder: Entity): boolean {
   let best: Entity | null = null;
   let bestD = Infinity;
   for (const id of state.foundations.keys()) {
@@ -461,10 +477,11 @@ function autoJoinNearbyFoundation(state: SimState, builder: Entity): void {
     const dd = dx * dx + dy * dy;
     if (dd < bestD) { bestD = dd; best = site; }
   }
-  if (!best) return;
+  if (!best) return false;
   builder.intent = { kind: 'build', targetId: best.id };
   const size = gameData.buildings[best.defId]?.size ?? 1;
   orderMoveToFootprint(state, [builder.id], best.tileX, best.tileY, size);
+  return true;
 }
 
 /** Refund the unbuilt fraction of a deleted foundation (no-op for completed buildings). */

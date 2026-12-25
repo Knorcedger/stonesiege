@@ -556,6 +556,36 @@ export function orderMoveToFootprint(
   }
 }
 
+/**
+ * Every tile `player` can walk to from a tile, using the pathfinder's own step rules
+ * (own gates open, no corner cutting). A full flood fill: call it when an approach has
+ * failed, not every tick.
+ */
+export function reachableTiles(
+  state: SimState, player: PlayerId, fromX: number, fromY: number,
+): Uint8Array {
+  const { width, height } = state.map;
+  const seen = new Uint8Array(width * height);
+  const queue = [fromY * width + fromX];
+  seen[queue[0]] = 1;
+  for (let head = 0; head < queue.length; head++) {
+    const x = queue[head] % width, y = (queue[head] / width) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const tile = ny * width + nx;
+        if (seen[tile] || !isTileWalkableForPlayer(state, nx, ny, player)) continue;
+        if (dx !== 0 && dy !== 0 && (!isTileWalkableForPlayer(state, nx, y, player)
+          || !isTileWalkableForPlayer(state, x, ny, player))) continue;
+        seen[tile] = 1;
+        queue.push(tile);
+      }
+    }
+  }
+  return seen;
+}
+
 /** One unit's assigned destination inside a formation. */
 export interface UnitMoveTarget { id: EntityId; x: number; y: number }
 

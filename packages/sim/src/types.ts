@@ -120,7 +120,11 @@ export interface Entity {
   foundationPendingClearance?: boolean;
   trainQueue?: TrainQueueItem[];
   research?: ResearchState;
-  rally?: { x: Fixed; y: Fixed; targetId?: EntityId };
+  /** Resource type + tile are remembered so a rally on a node that runs out still finds work. */
+  rally?: {
+    x: Fixed; y: Fixed; targetId?: EntityId;
+    resourceType?: ResourceType; tileX?: number; tileY?: number;
+  };
   garrison?: EntityId[];
   // resources (and farms via building def providesFood)
   amountLeft?: number;

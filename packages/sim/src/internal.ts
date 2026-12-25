@@ -5,8 +5,8 @@ import { gameData } from '@bf/data';
 import type { ClassValue, GatherTask } from '@bf/data';
 import { FP, GAIA } from './types';
 import type {
-  AgeId, Entity, EntityId, Fixed, GameMap, PlayerId, PlayerState, ProductionSpeed, Stockpile,
-  UnitIntent,
+  AgeId, Entity, EntityId, Fixed, GameMap, PlayerId, PlayerState, ProductionSpeed,
+  ResourceType, Stockpile, UnitIntent,
 } from './types';
 import type { SimRng } from './rng';
 import type { SpatialGrid } from './spatial';
@@ -76,6 +76,17 @@ export interface GatherInfo {
   farmSpotIndex?: number;
   nextFarmMoveTick?: number;
   farmRepositioning?: boolean;
+  /** Targets that could not be approached since the last time this villager worked. */
+  failedTargetIds?: EntityId[];
+  /** Earliest tick for the next approach attempt: retries wait for a crowd to move. */
+  nextRetryTick?: number;
+  /**
+   * Set while walking to (lastX, lastY) without a live target: on arrival the villager
+   * looks around that tile for this resource type, or stops there.
+   */
+  searchType?: ResourceType;
+  /** Stepping off a newly placed building site; work waits until it is clear or `until`. */
+  yielding?: { siteId: EntityId; until: number };
 }
 
 /** A villager running for a garrison after taking damage (GDD villager-flee rule). */
