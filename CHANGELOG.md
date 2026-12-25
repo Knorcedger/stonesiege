@@ -16,6 +16,12 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   rally on a farm that already has a farmer sends them to a free farm. Soldiers rallied to a
   resource simply walk there.
 - Rally points set on open ground work again. The game confirmed them but never applied them.
+- Villagers who run into a Town Center or tower during a raid come back out by themselves about nine
+  seconds after the last enemy leaves, and go back to their old job or similar work close to it.
+  Villagers you garrison yourself, or call in with the Town Bell, still wait for your order.
+- One enemy scout no longer sends the whole village into hiding. Only the villager it hits runs, and
+  the general alarm needs at least two enemy soldiers nearby. Villagers who find the shelter full
+  return to work instead of forgetting their job.
 
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every

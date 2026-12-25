@@ -35,7 +35,7 @@ import type {
 } from './types';
 import type {
   CombatInfo, FleeState, FoundationSite, GarrisonWalk, GatherInfo, MonkInfo, Motion,
-  PackTransition, Projectile, RepairSite, SimState, VisionGroup, VisionStamp, WonderTimer,
+  PackTransition, Projectile, RepairSite, ShelterInfo, SimState, VisionGroup, VisionStamp, WonderTimer,
 } from './internal';
 import { inBounds, tileIndex } from './internal';
 import { SimRng } from './rng';
@@ -143,6 +143,8 @@ export interface GameSnapshotV1 extends GameSnapshot {
   gather: Array<[number, GatherInfo]>;
   fleeing: Array<[number, FleeState]>;
   shelterIntents: Array<[number, UnitIntent]>;
+  /** Absent in saves from before villagers left shelter on their own. */
+  shelters?: Array<[number, ShelterInfo]>;
   animalCd: Array<[number, number]>;
   decayAcc: Array<[number, number]>;
   repairs: Array<[number, RepairSite]>;
@@ -242,6 +244,7 @@ export function serializeSimState(state: SimState): GameSnapshot {
     gather: gatherPairs(state.gather),
     fleeing: pairsOf(state.fleeing),
     shelterIntents: pairsOf(state.shelterIntents),
+    shelters: pairsOf(state.shelters),
     animalCd: pairsOf(state.animalCd),
     decayAcc: pairsOf(state.decayAcc),
     repairs: pairsOf(state.repairs),
@@ -332,6 +335,7 @@ export function restoreSimState(snapshot: GameSnapshot): SimState {
     gather: new Map(snap.gather),
     fleeing: new Map(snap.fleeing),
     shelterIntents: new Map(snap.shelterIntents),
+    shelters: new Map(snap.shelters ?? []),
     animalCd: new Map(snap.animalCd),
     decayAcc: new Map(snap.decayAcc),
     repairs: new Map(snap.repairs),

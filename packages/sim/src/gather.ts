@@ -331,7 +331,7 @@ export function findGatherTargetNear(
 }
 
 /** Own, completed, currently-fallow farm (amountLeft 0) — its farmer waits beside it. */
-function isFallowOwnFarm(state: SimState, target: Entity | undefined, playerId: PlayerId): target is Entity {
+export function isFallowOwnFarm(state: SimState, target: Entity | undefined, playerId: PlayerId): target is Entity {
   if (!target || target.kind !== 'building' || target.player !== playerId || target.hp <= 0) return false;
   if (gameData.buildings[target.defId]?.providesFood === undefined) return false;
   if ((target.buildProgress ?? 1000) < 1000) return false;
@@ -390,6 +390,17 @@ function finishJob(state: SimState, e: Entity, info: GatherInfo): void {
     return;
   }
   release(state, e);
+}
+
+/** Bring home whatever the villager still carries from a job that is over. */
+export function deliverLoad(
+  state: SimState, e: Entity, targetId: EntityId, task: GatherTask, tileX: number, tileY: number,
+): void {
+  if (!e.carrying || e.carrying.amount <= 0) return;
+  const info: GatherInfo = { ...freshInfo(task, null), lastX: tileX, lastY: tileY };
+  e.intent = { kind: 'gather', targetId };
+  state.gather.set(e.id, info);
+  finishJob(state, e, info);
 }
 
 /**

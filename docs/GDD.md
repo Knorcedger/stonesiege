@@ -132,6 +132,10 @@ against Paladins), 2-tier scout line, 2-tier skirmisher line matching AoE2's two
   - **Villagers never auto-engage.** Attacked villagers flee toward the nearest TC/tower and
     garrison if there's room (otherwise they keep their task); they fight only on an explicit
     command.
+    A lone raider scares only the villager it hits; two or more enemy soldiers nearby alarm the
+    surrounding settlement. Villagers who fled inside come back out about 9 seconds after the
+    last threat near the shelter and resume their job, or similar work beside it. Villagers
+    garrisoned by hand or by the Town Center's bell stay until ordered out.
   - **Monks never auto-convert** — conversion is always an explicit command, so faith is never
     drained by accident. Idle monks auto-heal the nearest wounded friendly in range.
   - **Mangonels hold fire** whenever a friendly unit is inside the blast area of the shot they

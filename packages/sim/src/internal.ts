@@ -12,6 +12,7 @@ import type { SimRng } from './rng';
 import type { SpatialGrid } from './spatial';
 import type { PlayerModifierTable, ResolvedBuildingStats, ResolvedUnitStats } from './stats';
 import type { GroupSearch } from './path';
+import type { WorkPlace } from './savedWork';
 
 /** Per-unit movement state (exists only while the unit has an active move order). */
 export interface Motion {
@@ -97,6 +98,18 @@ export interface FleeState {
   townBell?: boolean;
   /** The task the flee interrupted — restored by ungarrison (AoE2 return-to-work bell). */
   savedIntent?: UnitIntent;
+  /** Where that task was, so similar work can be found if its target is gone. */
+  workPlace?: WorkPlace;
+}
+
+/** A villager inside a building because it fled or answered the Town Bell. */
+export interface ShelterInfo {
+  /**
+   * Last tick a threat was near the shelter; it leaves on its own some seconds later.
+   * Absent for Town Bell callers, who stay until the bell is rung again.
+   */
+  threatTick?: number;
+  workPlace?: WorkPlace;
 }
 
 /** Under-repair building: scaled HP accumulator + scaled resource debt (cost trickle). */
@@ -273,6 +286,8 @@ export interface SimState {
    * return-to-work bell). Entries die with the unit or with any explicit new order.
    */
   shelterIntents: Map<EntityId, UnitIntent>;
+  /** Shelter bookkeeping per sheltering villager (absent in older saves). */
+  shelters: Map<EntityId, ShelterInfo>;
   /** Gaia-animal (wolf) attack cooldowns: next allowed strike tick. */
   animalCd: Map<EntityId, number>;
   /** Carcass rot accumulators (scaled like GatherInfo.acc). */
