@@ -21,6 +21,8 @@ export interface GameSettings {
   /** Construction, unit training, research, and stationary gathering multiplier. */
   productionSpeed: ProductionSpeed;
   showHpBars: boolean;
+  /** Scroll the map when the mouse pointer touches the edge of the game. */
+  edgeScroll: boolean;
   /** Rich upgrade effects and unit counter advice in the custom HUD tooltips. */
   extendedTooltips: boolean;
   /**
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   hudScale: 1,
   productionSpeed: 2,
   showHpBars: true,
+  edgeScroll: true,
   extendedTooltips: true,
   analyticsEnabled: true,
 };
@@ -72,6 +75,7 @@ export function decodeSettings(raw: string | null): GameSettings {
         ? s.productionSpeed
         : DEFAULT_SETTINGS.productionSpeed,
       showHpBars: typeof s.showHpBars === 'boolean' ? s.showHpBars : DEFAULT_SETTINGS.showHpBars,
+      edgeScroll: typeof s.edgeScroll === 'boolean' ? s.edgeScroll : DEFAULT_SETTINGS.edgeScroll,
       extendedTooltips: typeof s.extendedTooltips === 'boolean'
         ? s.extendedTooltips
         : DEFAULT_SETTINGS.extendedTooltips,

@@ -15,7 +15,7 @@ import { findFreeAdjacentTile, removeEntity } from './entities';
 import { resolveBuildingStats, resolveUnitStats } from './stats';
 import { fogOnDeath, fogOnSpawn } from './fog';
 import { orderMove } from './path';
-import { onUnitDamaged } from './flee';
+import { onUnitDamaged, RAID_ALARM_SOLDIERS, soldiersNear } from './flee';
 
 /** How far a struck wild animal (deer) bursts away from its attacker, in tiles. */
 const ANIMAL_FLEE_TILES = 5;
@@ -97,13 +97,16 @@ export function unitAttackDamage(state: SimState, attacker: Entity, target: Enti
 
 /**
  * Eject a host's garrison alive beside it (rams on death per GDD; ungarrison command
- * for buildings and rams). `size` = footprint tiles (1 for rams).
+ * for buildings and rams). `size` = footprint tiles (1 for rams). With `only`, the other
+ * occupants stay inside.
  */
-export function ejectGarrison(state: SimState, host: Entity, size = 1): void {
+export function ejectGarrison(
+  state: SimState, host: Entity, size = 1, only?: ReadonlySet<EntityId>,
+): void {
   if (!host.garrison || host.garrison.length === 0) return;
   const spot = findFreeAdjacentTile(state, host.tileX, host.tileY, size) ?? { x: host.tileX, y: host.tileY };
-  const inside = host.garrison;
-  host.garrison = [];
+  const inside = only ? host.garrison.filter((id) => only.has(id)) : host.garrison;
+  host.garrison = only ? host.garrison.filter((id) => !only.has(id)) : [];
   for (const id of inside) {
     const u = state.entities.get(id);
     if (!u) continue;
@@ -127,6 +130,7 @@ function clearUnitBookkeeping(state: SimState, id: EntityId): void {
   state.gather.delete(id);
   state.fleeing.delete(id);
   state.shelterIntents.delete(id);
+  state.shelters.delete(id);
   state.animalCd.delete(id);
   state.buildRetries.delete(id);
   state.combat.delete(id);
@@ -318,12 +322,14 @@ export function applyDamage(state: SimState, ctx: HitContext, target: Entity, da
     if (!def.herdable) animalFlee(state, target, ctx.fromX, ctx.fromY);
     return;
   }
-  // Enemy raids alarm the surrounding settlement; a wildlife bite only sends
-  // the bitten villager running, so one wolf cannot park an entire economy.
+  // Enemy raids alarm the surrounding settlement; a wildlife bite or a lone raider
+  // only sends the struck villager running, so one wolf or one scout cannot park an
+  // entire economy.
   onUnitDamaged(
     state,
     target,
-    ctx.attackerPlayer !== GAIA && isEnemy(state, target.player, ctx.attackerPlayer),
+    ctx.attackerPlayer !== GAIA && isEnemy(state, target.player, ctx.attackerPlayer)
+      && soldiersNear(state, target) >= RAID_ALARM_SOLDIERS,
   );
   retaliate(state, target, ctx.attackerId);
 }

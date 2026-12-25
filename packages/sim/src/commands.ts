@@ -12,7 +12,7 @@ import { orderMove } from './path';
 import { resolveUnitStats } from './stats';
 import { refundItem, refundQueue, TRAIN_QUEUE_CAP } from './production';
 import { cancelQueuedBuilds, handleBuild, refundFoundation } from './construction';
-import { handleGather } from './gather';
+import { handleGather, rememberedSpot } from './gather';
 import { handleRepair } from './repair';
 import { handleQueueReseed, handleReseedFarm } from './farms';
 import { handleAttack, handlePackCommand } from './combat';
@@ -39,7 +39,7 @@ const NUMERIC_FIELDS = [
   'x', 'y', 'tileX', 'tileY', 'targetId', 'buildingId', 'entityId', 'farmId', 'index',
   'amount', 'multiplier', 'requestId',
 ] as const;
-const RESOURCE_FIELDS = ['sell', 'buy'] as const;
+const RESOURCE_FIELDS = ['sell', 'buy', 'resourceType'] as const;
 const RESOURCES = new Set(['food', 'wood', 'gold', 'stone']);
 const own = (table: object, key: unknown): boolean =>
   typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key);
@@ -66,7 +66,7 @@ const REQUIRED: Record<Command['kind'], readonly string[]> = {
  */
 function wellFormedCommand(kind: Command['kind'], cmd: Record<string, unknown>): boolean {
   for (const f of REQUIRED[kind]) {
-    if (!(f in cmd)) return false;
+    if (cmd[f] === undefined) return false;
   }
   if ('units' in cmd) {
     const u = cmd.units;
@@ -82,7 +82,7 @@ function wellFormedCommand(kind: Command['kind'], cmd: Record<string, unknown>):
   // index would land a non-integer into state and break the determinism/snapshot
   // contract, so reject non-integers here, not merely non-finite values.
   for (const f of NUMERIC_FIELDS) {
-    if (f in cmd && !Number.isInteger(cmd[f] as number)) return false;
+    if (cmd[f] !== undefined && !Number.isInteger(cmd[f] as number)) return false;
   }
   if ('requestId' in cmd && cmd.requestId !== undefined
     && (!Number.isSafeInteger(cmd.requestId) || (cmd.requestId as number) <= 0)) return false;
@@ -92,7 +92,7 @@ function wellFormedCommand(kind: Command['kind'], cmd: Record<string, unknown>):
   if ('defId' in cmd && !(own(gameData.units, cmd.defId) || own(gameData.buildings, cmd.defId))) return false;
   if ('techId' in cmd && !own(gameData.techs, cmd.techId)) return false;
   for (const f of RESOURCE_FIELDS) {
-    if (f in cmd && !RESOURCES.has(cmd[f] as string)) return false;
+    if (cmd[f] !== undefined && !RESOURCES.has(cmd[f] as string)) return false;
   }
   if (kind === 'setProductionSpeed' && !isProductionSpeed(cmd.multiplier)) return false;
   return true;
@@ -239,10 +239,19 @@ const handleSetRally: Handler<'setRally'> = (state, cmd) => {
   const building = ownedBuilding(state, cmd.player, cmd.buildingId);
   if (!building || !building.trainQueue) return; // rally only on production buildings
   if (cmd.targetId !== undefined && !state.entities.has(cmd.targetId)) {
-    building.rally = { x: cmd.x, y: cmd.y };
+    // Gone, but the player may only remember it through the fog: keep the place, and let
+    // new workers find out when they get there.
+    const spot = rememberedSpot(state, cmd);
+    building.rally = { x: cmd.x, y: cmd.y, ...(spot ? { targetId: cmd.targetId, ...spot } : {}) };
     return;
   }
-  building.rally = { x: cmd.x, y: cmd.y, targetId: cmd.targetId };
+  const target = cmd.targetId !== undefined ? state.entities.get(cmd.targetId) : undefined;
+  building.rally = {
+    x: cmd.x, y: cmd.y, targetId: cmd.targetId,
+    ...(target?.kind === 'resource' && target.resourceType !== undefined
+      ? { resourceType: target.resourceType, tileX: target.tileX, tileY: target.tileY }
+      : {}),
+  };
 };
 
 const handleDeleteEntity: Handler<'deleteEntity'> = (state, cmd, events) => {

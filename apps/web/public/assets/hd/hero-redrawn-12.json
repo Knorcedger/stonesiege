@@ -1,419 +1,443 @@
 {
  "frames": {
-  "bld/castle/construct2": {
+  "unit/eliteHighlandRaider/attack/0/0": {
+   "frame": {
+    "x": 597,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/attack/0/1": {
+   "frame": {
+    "x": 702,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9583
+   }
+  },
+  "unit/eliteHighlandRaider/attack/0/2": {
+   "frame": {
+    "x": 807,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9479
+   }
+  },
+  "unit/eliteHighlandRaider/attack/0/3": {
+   "frame": {
+    "x": 912,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9583
+   }
+  },
+  "unit/eliteHighlandRaider/attack/0/4": {
+   "frame": {
+    "x": 1017,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/attack/1/0": {
+   "frame": {
+    "x": 1122,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/attack/1/1": {
+   "frame": {
+    "x": 1227,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9583
+   }
+  },
+  "unit/eliteHighlandRaider/attack/1/2": {
+   "frame": {
+    "x": 1332,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9479
+   }
+  },
+  "unit/eliteHighlandRaider/attack/1/3": {
+   "frame": {
+    "x": 1437,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9583
+   }
+  },
+  "unit/eliteHighlandRaider/attack/1/4": {
+   "frame": {
+    "x": 1542,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/attack/2/0": {
+   "frame": {
+    "x": 1647,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/attack/2/1": {
+   "frame": {
+    "x": 1752,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9583
+   }
+  },
+  "unit/eliteHighlandRaider/attack/2/2": {
+   "frame": {
+    "x": 1562,
+    "y": 224,
+    "w": 104,
+    "h": 99
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 99
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 99
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9495
+   }
+  },
+  "unit/eliteHighlandRaider/attack/2/3": {
+   "frame": {
+    "x": 194,
+    "y": 330,
+    "w": 104,
+    "h": 98
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 98
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 98
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9592
+   }
+  },
+  "unit/eliteHighlandRaider/attack/2/4": {
+   "frame": {
+    "x": 1857,
+    "y": 330,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/attack/3/0": {
    "frame": {
     "x": 1,
-    "y": 1,
-    "w": 512,
-    "h": 440
+    "y": 430,
+    "w": 104,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 512,
-    "h": 440
+    "w": 104,
+    "h": 96
    },
    "sourceSize": {
-    "w": 512,
-    "h": 440
+    "w": 104,
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.6591
+    "y": 0.9688
    }
   },
-  "bld/house/construct1": {
+  "unit/eliteHighlandRaider/attack/3/1": {
    "frame": {
-    "x": 514,
-    "y": 1,
-    "w": 256,
-    "h": 220
+    "x": 299,
+    "y": 330,
+    "w": 104,
+    "h": 98
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 256,
-    "h": 220
+    "w": 104,
+    "h": 98
    },
    "sourceSize": {
-    "w": 256,
-    "h": 220
+    "w": 104,
+    "h": 98
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.6591
+    "y": 0.9592
    }
   },
-  "bld/miningCamp/done": {
+  "unit/eliteHighlandRaider/attack/3/2": {
    "frame": {
-    "x": 771,
-    "y": 1,
-    "w": 256,
-    "h": 212
+    "x": 1264,
+    "y": 224,
+    "w": 104,
+    "h": 100
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 256,
-    "h": 212
+    "w": 104,
+    "h": 100
    },
    "sourceSize": {
-    "w": 256,
-    "h": 212
+    "w": 104,
+    "h": 100
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.6462
+    "y": 0.95
    }
   },
-  "icon/cataphract": {
-   "frame": {
-    "x": 1,
-    "y": 1169,
-    "w": 80,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 80,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 80,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0,
-    "y": 0
-   }
-  },
-  "icon/goldMine": {
-   "frame": {
-    "x": 82,
-    "y": 1169,
-    "w": 80,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 80,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 80,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0,
-    "y": 0
-   }
-  },
-  "icon/lightCavalry": {
-   "frame": {
-    "x": 163,
-    "y": 1169,
-    "w": 80,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 80,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 80,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0,
-    "y": 0
-   }
-  },
-  "icon/pikeman": {
-   "frame": {
-    "x": 244,
-    "y": 1169,
-    "w": 80,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 80,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 80,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0,
-    "y": 0
-   }
-  },
-  "icon/wolf": {
-   "frame": {
-    "x": 325,
-    "y": 1169,
-    "w": 80,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 80,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 80,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0,
-    "y": 0
-   }
-  },
-  "obj/deer/walk/4/2": {
-   "frame": {
-    "x": 406,
-    "y": 1169,
-    "w": 80,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 80,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 80,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9375
-   }
-  },
-  "obj/sheep/die/2/2": {
-   "frame": {
-    "x": 1571,
-    "y": 1169,
-    "w": 128,
-    "h": 64
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 64
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 64
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9375
-   }
-  },
-  "obj/sheep/idle/3/0": {
-   "frame": {
-    "x": 1700,
-    "y": 1169,
-    "w": 64,
-    "h": 64
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 64,
-    "h": 64
-   },
-   "sourceSize": {
-    "w": 64,
-    "h": 64
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9375
-   }
-  },
-  "obj/wolf/attack/3/2": {
-   "frame": {
-    "x": 1280,
-    "y": 1169,
-    "w": 76,
-    "h": 68
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 76,
-    "h": 68
-   },
-   "sourceSize": {
-    "w": 76,
-    "h": 68
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9118
-   }
-  },
-  "obj/wolf/die/2/1": {
-   "frame": {
-    "x": 1357,
-    "y": 1169,
-    "w": 136,
-    "h": 68
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 136,
-    "h": 68
-   },
-   "sourceSize": {
-    "w": 136,
-    "h": 68
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9412
-   }
-  },
-  "obj/wolf/walk/0/0": {
-   "frame": {
-    "x": 1494,
-    "y": 1169,
-    "w": 76,
-    "h": 68
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 76,
-    "h": 68
-   },
-   "sourceSize": {
-    "w": 76,
-    "h": 68
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9412
-   }
-  },
-  "unit/arbalester/attack/4/0": {
+  "unit/eliteHighlandRaider/attack/3/3": {
    "frame": {
     "x": 106,
-    "y": 890,
-    "w": 92,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 92,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 92,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/arbalester/die/2/1": {
-   "frame": {
-    "x": 199,
-    "y": 890,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/arbalester/walk/2/5": {
-   "frame": {
-    "x": 380,
-    "y": 890,
-    "w": 92,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 92,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 92,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/archer/attack/4/4": {
-   "frame": {
-    "x": 473,
-    "y": 890,
+    "y": 430,
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
@@ -421,47 +445,23 @@
     "x": 0,
     "y": 0,
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "sourceSize": {
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9667
+    "y": 0.9583
    }
   },
-  "unit/archer/die/0/3": {
+  "unit/eliteHighlandRaider/attack/3/4": {
    "frame": {
-    "x": 578,
-    "y": 890,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/archer/walk/3/3": {
-   "frame": {
-    "x": 759,
-    "y": 890,
+    "x": 211,
+    "y": 430,
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
@@ -469,645 +469,501 @@
     "x": 0,
     "y": 0,
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "sourceSize": {
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9667
+    "y": 0.9688
    }
   },
-  "unit/batteringRam/attack/2/0": {
+  "unit/eliteHighlandRaider/attack/4/0": {
    "frame": {
-    "x": 267,
-    "y": 442,
-    "w": 144,
-    "h": 112
+    "x": 316,
+    "y": 430,
+    "w": 104,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 144,
-    "h": 112
+    "w": 104,
+    "h": 96
    },
    "sourceSize": {
-    "w": 144,
-    "h": 112
+    "w": 104,
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9732
+    "y": 0.9688
    }
   },
-  "unit/batteringRam/die/1/1": {
+  "unit/eliteHighlandRaider/attack/4/1": {
    "frame": {
-    "x": 412,
-    "y": 442,
-    "w": 224,
-    "h": 112
+    "x": 421,
+    "y": 430,
+    "w": 104,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 224,
-    "h": 112
+    "w": 104,
+    "h": 96
    },
    "sourceSize": {
-    "w": 224,
-    "h": 112
+    "w": 104,
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9732
+    "y": 0.9583
    }
   },
-  "unit/batteringRam/walk/1/1": {
+  "unit/eliteHighlandRaider/attack/4/2": {
    "frame": {
-    "x": 637,
-    "y": 442,
-    "w": 144,
-    "h": 112
+    "x": 773,
+    "y": 224,
+    "w": 104,
+    "h": 101
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 144,
-    "h": 112
+    "w": 104,
+    "h": 101
    },
    "sourceSize": {
-    "w": 144,
-    "h": 112
+    "w": 104,
+    "h": 101
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9732
+    "y": 0.9505
    }
   },
-  "unit/cappedRam/attack/1/4": {
+  "unit/eliteHighlandRaider/attack/4/3": {
    "frame": {
-    "x": 782,
-    "y": 442,
-    "w": 144,
-    "h": 112
+    "x": 1667,
+    "y": 224,
+    "w": 104,
+    "h": 99
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 144,
-    "h": 112
+    "w": 104,
+    "h": 99
    },
    "sourceSize": {
-    "w": 144,
-    "h": 112
+    "w": 104,
+    "h": 99
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9732
+    "y": 0.9596
    }
   },
-  "unit/cappedRam/decay/4/1": {
+  "unit/eliteHighlandRaider/attack/4/4": {
    "frame": {
-    "x": 927,
-    "y": 442,
-    "w": 224,
-    "h": 112
+    "x": 526,
+    "y": 430,
+    "w": 104,
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 224,
-    "h": 112
+    "w": 104,
+    "h": 96
    },
    "sourceSize": {
-    "w": 224,
-    "h": 112
+    "w": 104,
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9732
+    "y": 0.9688
    }
   },
-  "unit/cappedRam/walk/1/0": {
+  "unit/eliteHighlandRaider/decay/0/0": {
    "frame": {
-    "x": 1152,
-    "y": 442,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/cataphract/attack/1/0": {
-   "frame": {
-    "x": 1350,
+    "x": 1159,
     "y": 1,
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 110
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 110
    },
    "sourceSize": {
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 110
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9741
+    "y": 0.8455
    }
   },
-  "unit/cataphract/decay/0/1": {
+  "unit/eliteHighlandRaider/decay/0/1": {
    "frame": {
-    "x": 1483,
+    "x": 1352,
     "y": 1,
-    "w": 232,
-    "h": 116
+    "w": 192,
+    "h": 110
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 232,
-    "h": 116
+    "w": 192,
+    "h": 110
    },
    "sourceSize": {
-    "w": 232,
-    "h": 116
+    "w": 192,
+    "h": 110
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9741
+    "y": 0.8455
    }
   },
-  "unit/cataphract/die/3/3": {
+  "unit/eliteHighlandRaider/decay/0/2": {
    "frame": {
-    "x": 1716,
+    "x": 1545,
     "y": 1,
-    "w": 232,
-    "h": 116
+    "w": 192,
+    "h": 109
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 232,
-    "h": 116
+    "w": 192,
+    "h": 109
    },
    "sourceSize": {
-    "w": 232,
-    "h": 116
+    "w": 192,
+    "h": 109
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9741
+    "y": 0.8532
    }
   },
-  "unit/cataphract/walk/0/2": {
+  "unit/eliteHighlandRaider/decay/1/0": {
+   "frame": {
+    "x": 773,
+    "y": 114,
+    "w": 192,
+    "h": 107
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 107
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 107
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8692
+   }
+  },
+  "unit/eliteHighlandRaider/decay/1/1": {
+   "frame": {
+    "x": 966,
+    "y": 114,
+    "w": 192,
+    "h": 107
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 107
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 107
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8692
+   }
+  },
+  "unit/eliteHighlandRaider/decay/1/2": {
+   "frame": {
+    "x": 1159,
+    "y": 114,
+    "w": 192,
+    "h": 107
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 107
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 107
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8692
+   }
+  },
+  "unit/eliteHighlandRaider/decay/2/0": {
+   "frame": {
+    "x": 387,
+    "y": 1,
+    "w": 192,
+    "h": 111
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 111
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 111
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8378
+   }
+  },
+  "unit/eliteHighlandRaider/decay/2/1": {
+   "frame": {
+    "x": 580,
+    "y": 1,
+    "w": 192,
+    "h": 111
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 111
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 111
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8378
+   }
+  },
+  "unit/eliteHighlandRaider/decay/2/2": {
+   "frame": {
+    "x": 773,
+    "y": 1,
+    "w": 192,
+    "h": 111
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 111
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 111
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8378
+   }
+  },
+  "unit/eliteHighlandRaider/decay/3/0": {
+   "frame": {
+    "x": 194,
+    "y": 114,
+    "w": 192,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 108
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8611
+   }
+  },
+  "unit/eliteHighlandRaider/decay/3/1": {
+   "frame": {
+    "x": 387,
+    "y": 114,
+    "w": 192,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 108
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8611
+   }
+  },
+  "unit/eliteHighlandRaider/decay/3/2": {
+   "frame": {
+    "x": 580,
+    "y": 114,
+    "w": 192,
+    "h": 108
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 108
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 108
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8611
+   }
+  },
+  "unit/eliteHighlandRaider/decay/4/0": {
    "frame": {
     "x": 1,
-    "y": 442,
-    "w": 132,
-    "h": 116
+    "y": 224,
+    "w": 192,
+    "h": 105
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 105
    },
    "sourceSize": {
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 105
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9741
+    "y": 0.8857
    }
   },
-  "unit/cataphract/walk/4/2": {
+  "unit/eliteHighlandRaider/decay/4/1": {
    "frame": {
-    "x": 134,
-    "y": 442,
-    "w": 132,
-    "h": 116
+    "x": 194,
+    "y": 224,
+    "w": 192,
+    "h": 105
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 105
    },
    "sourceSize": {
-    "w": 132,
-    "h": 116
+    "w": 192,
+    "h": 105
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9741
+    "y": 0.8857
    }
   },
-  "unit/cavalier/attack/0/0": {
+  "unit/eliteHighlandRaider/decay/4/2": {
    "frame": {
-    "x": 886,
-    "y": 672,
-    "w": 120,
-    "h": 104
+    "x": 387,
+    "y": 224,
+    "w": 192,
+    "h": 105
    },
    "rotated": false,
    "trimmed": false,
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 120,
-    "h": 104
+    "w": 192,
+    "h": 105
    },
    "sourceSize": {
-    "w": 120,
-    "h": 104
+    "w": 192,
+    "h": 105
    },
    "anchor": {
     "x": 0.5,
-    "y": 0.9712
+    "y": 0.8857
    }
   },
-  "unit/cavalier/die/1/1": {
+  "unit/eliteHighlandRaider/die/0/0": {
    "frame": {
-    "x": 1007,
-    "y": 672,
-    "w": 208,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 208,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 208,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/cavalier/idle/1/1": {
-   "frame": {
-    "x": 1216,
-    "y": 672,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/cavalier/walk/3/1": {
-   "frame": {
-    "x": 1337,
-    "y": 672,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/champion/decay/1/2": {
-   "frame": {
-    "x": 392,
-    "y": 1078,
-    "w": 176,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 176,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 176,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/champion/die/4/2": {
-   "frame": {
-    "x": 569,
-    "y": 1078,
-    "w": 176,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 176,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 176,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/champion/idle/1/1": {
-   "frame": {
-    "x": 746,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/champion/walk/4/1": {
-   "frame": {
-    "x": 831,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/chevalier/decay/1/2": {
-   "frame": {
-    "x": 1297,
-    "y": 442,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/chevalier/die/4/2": {
-   "frame": {
-    "x": 1522,
-    "y": 442,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/chevalier/idle/0/1": {
-   "frame": {
-    "x": 1747,
-    "y": 442,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/chevalier/walk/2/7": {
-   "frame": {
-    "x": 1876,
-    "y": 442,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/crossbowman/attack/3/4": {
-   "frame": {
-    "x": 864,
-    "y": 890,
-    "w": 92,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 92,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 92,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/crossbowman/decay/3/1": {
-   "frame": {
-    "x": 957,
-    "y": 890,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/crossbowman/walk/2/4": {
-   "frame": {
-    "x": 1138,
-    "y": 890,
-    "w": 92,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 92,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 92,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/eliteHighlandRaider/die/1/2": {
-   "frame": {
-    "x": 661,
-    "y": 785,
+    "x": 631,
+    "y": 430,
     "w": 192,
     "h": 96
    },
@@ -1128,10 +984,1378 @@
     "y": 0.9688
    }
   },
+  "unit/eliteHighlandRaider/die/0/1": {
+   "frame": {
+    "x": 824,
+    "y": 430,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/0/2": {
+   "frame": {
+    "x": 404,
+    "y": 330,
+    "w": 192,
+    "h": 97
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 97
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 97
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9588
+   }
+  },
+  "unit/eliteHighlandRaider/die/0/3": {
+   "frame": {
+    "x": 878,
+    "y": 224,
+    "w": 192,
+    "h": 101
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 101
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 101
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9208
+   }
+  },
+  "unit/eliteHighlandRaider/die/0/4": {
+   "frame": {
+    "x": 1,
+    "y": 1,
+    "w": 192,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8304
+   }
+  },
+  "unit/eliteHighlandRaider/die/1/0": {
+   "frame": {
+    "x": 1017,
+    "y": 430,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/1/1": {
+   "frame": {
+    "x": 1210,
+    "y": 430,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/1/2": {
+   "frame": {
+    "x": 1772,
+    "y": 224,
+    "w": 192,
+    "h": 99
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 99
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 99
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9394
+   }
+  },
+  "unit/eliteHighlandRaider/die/1/3": {
+   "frame": {
+    "x": 1071,
+    "y": 224,
+    "w": 192,
+    "h": 101
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 101
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 101
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9208
+   }
+  },
+  "unit/eliteHighlandRaider/die/1/4": {
+   "frame": {
+    "x": 966,
+    "y": 1,
+    "w": 192,
+    "h": 111
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 111
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 111
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8378
+   }
+  },
+  "unit/eliteHighlandRaider/die/2/0": {
+   "frame": {
+    "x": 1403,
+    "y": 430,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/2/1": {
+   "frame": {
+    "x": 1,
+    "y": 330,
+    "w": 192,
+    "h": 99
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 99
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 99
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9394
+   }
+  },
+  "unit/eliteHighlandRaider/die/2/2": {
+   "frame": {
+    "x": 580,
+    "y": 224,
+    "w": 192,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 104
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8942
+   }
+  },
+  "unit/eliteHighlandRaider/die/2/3": {
+   "frame": {
+    "x": 1738,
+    "y": 1,
+    "w": 192,
+    "h": 109
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 109
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 109
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8532
+   }
+  },
+  "unit/eliteHighlandRaider/die/2/4": {
+   "frame": {
+    "x": 1545,
+    "y": 114,
+    "w": 192,
+    "h": 106
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 106
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 106
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8774
+   }
+  },
+  "unit/eliteHighlandRaider/die/3/0": {
+   "frame": {
+    "x": 1596,
+    "y": 430,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/3/1": {
+   "frame": {
+    "x": 1369,
+    "y": 224,
+    "w": 192,
+    "h": 100
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 100
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 100
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.93
+   }
+  },
+  "unit/eliteHighlandRaider/die/3/2": {
+   "frame": {
+    "x": 1738,
+    "y": 114,
+    "w": 192,
+    "h": 106
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 106
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 106
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8774
+   }
+  },
+  "unit/eliteHighlandRaider/die/3/3": {
+   "frame": {
+    "x": 1,
+    "y": 114,
+    "w": 192,
+    "h": 109
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 109
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 109
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8532
+   }
+  },
+  "unit/eliteHighlandRaider/die/3/4": {
+   "frame": {
+    "x": 194,
+    "y": 1,
+    "w": 192,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 112
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8304
+   }
+  },
+  "unit/eliteHighlandRaider/die/4/0": {
+   "frame": {
+    "x": 1789,
+    "y": 430,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/4/1": {
+   "frame": {
+    "x": 1,
+    "y": 527,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/4/2": {
+   "frame": {
+    "x": 194,
+    "y": 527,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/4/3": {
+   "frame": {
+    "x": 387,
+    "y": 527,
+    "w": 192,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/die/4/4": {
+   "frame": {
+    "x": 1352,
+    "y": 114,
+    "w": 192,
+    "h": 107
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 192,
+    "h": 107
+   },
+   "sourceSize": {
+    "w": 192,
+    "h": 107
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.8692
+   }
+  },
+  "unit/eliteHighlandRaider/idle/0/0": {
+   "frame": {
+    "x": 580,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/0/1": {
+   "frame": {
+    "x": 685,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
   "unit/eliteHighlandRaider/idle/1/0": {
    "frame": {
-    "x": 854,
-    "y": 785,
+    "x": 790,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/1/1": {
+   "frame": {
+    "x": 895,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/2/0": {
+   "frame": {
+    "x": 1000,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/2/1": {
+   "frame": {
+    "x": 1105,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/3/0": {
+   "frame": {
+    "x": 1210,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/3/1": {
+   "frame": {
+    "x": 1315,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/4/0": {
+   "frame": {
+    "x": 1420,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/idle/4/1": {
+   "frame": {
+    "x": 1525,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/0/0": {
+   "frame": {
+    "x": 1630,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/0/1": {
+   "frame": {
+    "x": 1735,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/0/2": {
+   "frame": {
+    "x": 1840,
+    "y": 527,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/0/3": {
+   "frame": {
+    "x": 1,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/0/4": {
+   "frame": {
+    "x": 106,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/0/5": {
+   "frame": {
+    "x": 211,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/1/0": {
+   "frame": {
+    "x": 316,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/1/1": {
+   "frame": {
+    "x": 421,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/1/2": {
+   "frame": {
+    "x": 526,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/1/3": {
+   "frame": {
+    "x": 631,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/1/4": {
+   "frame": {
+    "x": 736,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/1/5": {
+   "frame": {
+    "x": 841,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/2/0": {
+   "frame": {
+    "x": 946,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/2/1": {
+   "frame": {
+    "x": 1051,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/2/2": {
+   "frame": {
+    "x": 1156,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/2/3": {
+   "frame": {
+    "x": 1261,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/2/4": {
+   "frame": {
+    "x": 1366,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/2/5": {
+   "frame": {
+    "x": 1471,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/3/0": {
+   "frame": {
+    "x": 1576,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/3/1": {
+   "frame": {
+    "x": 1681,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/3/2": {
+   "frame": {
+    "x": 1786,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/3/3": {
+   "frame": {
+    "x": 1891,
+    "y": 624,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/3/4": {
+   "frame": {
+    "x": 1,
+    "y": 721,
+    "w": 104,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 104,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 104,
+    "h": 96
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.9688
+   }
+  },
+  "unit/eliteHighlandRaider/walk/3/5": {
+   "frame": {
+    "x": 106,
+    "y": 721,
     "w": 104,
     "h": 96
    },
@@ -1154,8 +2378,8 @@
   },
   "unit/eliteHighlandRaider/walk/4/0": {
    "frame": {
-    "x": 959,
-    "y": 785,
+    "x": 211,
+    "y": 721,
     "w": 104,
     "h": 96
    },
@@ -1176,202 +2400,10 @@
     "y": 0.9688
    }
   },
-  "unit/eliteLongbowman/attack/4/3": {
+  "unit/eliteHighlandRaider/walk/4/1": {
    "frame": {
-    "x": 1231,
-    "y": 890,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9556
-   }
-  },
-  "unit/eliteLongbowman/decay/0/2": {
-   "frame": {
-    "x": 1336,
-    "y": 890,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/eliteLongbowman/die/3/4": {
-   "frame": {
-    "x": 1517,
-    "y": 890,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/eliteLongbowman/walk/3/2": {
-   "frame": {
-    "x": 1698,
-    "y": 890,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/eliteSkirmisher/attack/4/2": {
-   "frame": {
-    "x": 1803,
-    "y": 890,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9444
-   }
-  },
-  "unit/eliteSkirmisher/die/2/1": {
-   "frame": {
-    "x": 1,
-    "y": 987,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/eliteSkirmisher/walk/3/1": {
-   "frame": {
-    "x": 182,
-    "y": 987,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/highlandRaider/decay/4/2": {
-   "frame": {
-    "x": 1064,
-    "y": 785,
-    "w": 192,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 192,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 192,
-    "h": 96
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9688
-   }
-  },
-  "unit/highlandRaider/idle/0/1": {
-   "frame": {
-    "x": 1257,
-    "y": 785,
+    "x": 316,
+    "y": 721,
     "w": 104,
     "h": 96
    },
@@ -1392,10 +2424,10 @@
     "y": 0.9688
    }
   },
-  "unit/highlandRaider/walk/3/5": {
+  "unit/eliteHighlandRaider/walk/4/2": {
    "frame": {
-    "x": 1362,
-    "y": 785,
+    "x": 421,
+    "y": 721,
     "w": 104,
     "h": 96
    },
@@ -1416,58 +2448,10 @@
     "y": 0.9688
    }
   },
-  "unit/housecarl/decay/2/0": {
+  "unit/eliteHighlandRaider/walk/4/3": {
    "frame": {
-    "x": 1467,
-    "y": 785,
-    "w": 192,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 192,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 192,
-    "h": 96
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9688
-   }
-  },
-  "unit/housecarl/die/4/3": {
-   "frame": {
-    "x": 1660,
-    "y": 785,
-    "w": 192,
-    "h": 96
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 192,
-    "h": 96
-   },
-   "sourceSize": {
-    "w": 192,
-    "h": 96
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9688
-   }
-  },
-  "unit/housecarl/idle/0/0": {
-   "frame": {
-    "x": 1853,
-    "y": 785,
+    "x": 526,
+    "y": 721,
     "w": 104,
     "h": 96
    },
@@ -1488,10 +2472,10 @@
     "y": 0.9688
    }
   },
-  "unit/housecarl/walk/3/4": {
+  "unit/eliteHighlandRaider/walk/4/4": {
    "frame": {
-    "x": 1,
-    "y": 890,
+    "x": 631,
+    "y": 721,
     "w": 104,
     "h": 96
    },
@@ -1512,156 +2496,12 @@
     "y": 0.9688
    }
   },
-  "unit/knight/attack/3/2": {
+  "unit/eliteHighlandRaider/walk/4/5": {
    "frame": {
-    "x": 1458,
-    "y": 672,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9519
-   }
-  },
-  "unit/knight/decay/4/1": {
-   "frame": {
-    "x": 1579,
-    "y": 672,
-    "w": 208,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 208,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 208,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/knight/walk/1/6": {
-   "frame": {
-    "x": 1788,
-    "y": 672,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/lightCavalry/die/0/1": {
-   "frame": {
-    "x": 487,
-    "y": 1169,
-    "w": 160,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 160,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 160,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/lightCavalry/walk/0/1": {
-   "frame": {
-    "x": 648,
-    "y": 1169,
-    "w": 68,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 68,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 68,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/lightCavalry/walk/4/1": {
-   "frame": {
-    "x": 717,
-    "y": 1169,
-    "w": 68,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 68,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 68,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/longbowman/attack/4/1": {
-   "frame": {
-    "x": 287,
-    "y": 987,
+    "x": 736,
+    "y": 721,
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "rotated": false,
    "trimmed": false,
@@ -1669,1427 +2509,11 @@
     "x": 0,
     "y": 0,
     "w": 104,
-    "h": 90
+    "h": 96
    },
    "sourceSize": {
     "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9556
-   }
-  },
-  "unit/longbowman/die/0/3": {
-   "frame": {
-    "x": 392,
-    "y": 987,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/longbowman/walk/3/0": {
-   "frame": {
-    "x": 573,
-    "y": 987,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/longswordsman/die/2/4": {
-   "frame": {
-    "x": 916,
-    "y": 1078,
-    "w": 176,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 176,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 176,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/longswordsman/idle/1/0": {
-   "frame": {
-    "x": 1093,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/longswordsman/walk/4/0": {
-   "frame": {
-    "x": 1178,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/mamluk/attack/3/0": {
-   "frame": {
-    "x": 1,
-    "y": 559,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mamluk/die/2/4": {
-   "frame": {
-    "x": 130,
-    "y": 559,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mamluk/walk/1/4": {
-   "frame": {
-    "x": 355,
-    "y": 559,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/manAtArms/die/1/1": {
-   "frame": {
-    "x": 1263,
-    "y": 1078,
-    "w": 176,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 176,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 176,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/manAtArms/idle/0/1": {
-   "frame": {
-    "x": 1440,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/manAtArms/walk/3/5": {
-   "frame": {
-    "x": 1525,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/mangonel/attack/1/3": {
-   "frame": {
-    "x": 484,
-    "y": 559,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9643
-   }
-  },
-  "unit/mangonel/die/1/1": {
-   "frame": {
-    "x": 629,
-    "y": 559,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mangonel/walk/0/5": {
-   "frame": {
-    "x": 854,
-    "y": 559,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mangudai/attack/0/4": {
-   "frame": {
-    "x": 999,
-    "y": 559,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mangudai/decay/4/1": {
-   "frame": {
-    "x": 1128,
-    "y": 559,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mangudai/walk/0/1": {
-   "frame": {
-    "x": 1353,
-    "y": 559,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/mangudai/walk/4/1": {
-   "frame": {
-    "x": 1482,
-    "y": 559,
-    "w": 128,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 128,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 128,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/militia/decay/4/1": {
-   "frame": {
-    "x": 1610,
-    "y": 1078,
-    "w": 176,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 176,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 176,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/militia/idle/0/0": {
-   "frame": {
-    "x": 1787,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/militia/walk/3/4": {
-   "frame": {
-    "x": 1872,
-    "y": 1078,
-    "w": 84,
-    "h": 88
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 88
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 88
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9659
-   }
-  },
-  "unit/monk/attack/4/3": {
-   "frame": {
-    "x": 678,
-    "y": 987,
-    "w": 84,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9556
-   }
-  },
-  "unit/monk/decay/3/1": {
-   "frame": {
-    "x": 763,
-    "y": 987,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/monk/walk/3/2": {
-   "frame": {
-    "x": 944,
-    "y": 987,
-    "w": 84,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 84,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 84,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/onager/attack/1/2": {
-   "frame": {
-    "x": 1611,
-    "y": 559,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9554
-   }
-  },
-  "unit/onager/decay/1/2": {
-   "frame": {
-    "x": 1756,
-    "y": 559,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/onager/die/4/2": {
-   "frame": {
-    "x": 1,
-    "y": 672,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/onager/walk/0/4": {
-   "frame": {
-    "x": 226,
-    "y": 672,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/paladin/attack/1/1": {
-   "frame": {
-    "x": 1909,
-    "y": 672,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9615
-   }
-  },
-  "unit/paladin/decay/1/2": {
-   "frame": {
-    "x": 1,
-    "y": 785,
-    "w": 208,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 208,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 208,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/paladin/die/4/2": {
-   "frame": {
-    "x": 210,
-    "y": 785,
-    "w": 208,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 208,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 208,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/paladin/walk/0/3": {
-   "frame": {
-    "x": 419,
-    "y": 785,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/paladin/walk/4/3": {
-   "frame": {
-    "x": 540,
-    "y": 785,
-    "w": 120,
-    "h": 104
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 120,
-    "h": 104
-   },
-   "sourceSize": {
-    "w": 120,
-    "h": 104
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9712
-   }
-  },
-  "unit/pikeman/attack/4/0": {
-   "frame": {
-    "x": 1029,
-    "y": 987,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/pikeman/decay/0/2": {
-   "frame": {
-    "x": 1134,
-    "y": 987,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/pikeman/die/3/4": {
-   "frame": {
-    "x": 1315,
-    "y": 987,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/pikeman/walk/2/5": {
-   "frame": {
-    "x": 1496,
-    "y": 987,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/scout/decay/2/2": {
-   "frame": {
-    "x": 786,
-    "y": 1169,
-    "w": 160,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 160,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 160,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/scout/idle/0/0": {
-   "frame": {
-    "x": 947,
-    "y": 1169,
-    "w": 68,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 68,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 68,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/scout/walk/2/6": {
-   "frame": {
-    "x": 1016,
-    "y": 1169,
-    "w": 68,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 68,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 68,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/siegeRam/attack/1/1": {
-   "frame": {
-    "x": 371,
-    "y": 672,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9643
-   }
-  },
-  "unit/siegeRam/die/2/4": {
-   "frame": {
-    "x": 516,
-    "y": 672,
-    "w": 224,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 224,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 224,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/siegeRam/walk/0/3": {
-   "frame": {
-    "x": 741,
-    "y": 672,
-    "w": 144,
-    "h": 112
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 144,
-    "h": 112
-   },
-   "sourceSize": {
-    "w": 144,
-    "h": 112
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9732
-   }
-  },
-  "unit/skirmisher/attack/3/4": {
-   "frame": {
-    "x": 1601,
-    "y": 987,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/skirmisher/die/2/1": {
-   "frame": {
-    "x": 1706,
-    "y": 987,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/skirmisher/walk/2/4": {
-   "frame": {
-    "x": 1887,
-    "y": 987,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/spearman/attack/3/3": {
-   "frame": {
-    "x": 1,
-    "y": 1078,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9556
-   }
-  },
-  "unit/spearman/die/0/3": {
-   "frame": {
-    "x": 106,
-    "y": 1078,
-    "w": 180,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 180,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 180,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/spearman/walk/2/3": {
-   "frame": {
-    "x": 287,
-    "y": 1078,
-    "w": 104,
-    "h": 90
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 104,
-    "h": 90
-   },
-   "sourceSize": {
-    "w": 104,
-    "h": 90
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9667
-   }
-  },
-  "unit/trebuchet/idle/2/0": {
-   "frame": {
-    "x": 1028,
-    "y": 1,
-    "w": 160,
-    "h": 128
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 160,
-    "h": 128
-   },
-   "sourceSize": {
-    "w": 160,
-    "h": 128
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9688
-   }
-  },
-  "unit/trebuchet/walk/4/2": {
-   "frame": {
-    "x": 1189,
-    "y": 1,
-    "w": 160,
-    "h": 128
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 160,
-    "h": 128
-   },
-   "sourceSize": {
-    "w": 160,
-    "h": 128
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9688
-   }
-  },
-  "unit/villager/attack/1/2": {
-   "frame": {
-    "x": 1957,
-    "y": 1078,
-    "w": 52,
-    "h": 82
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 52,
-    "h": 82
-   },
-   "sourceSize": {
-    "w": 52,
-    "h": 82
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9512
-   }
-  },
-  "unit/villager/build/2/3": {
-   "frame": {
-    "x": 1085,
-    "y": 1169,
-    "w": 64,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 64,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 64,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/villager/decay/0/2": {
-   "frame": {
-    "x": 1871,
-    "y": 1169,
-    "w": 72,
-    "h": 52
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 72,
-    "h": 52
-   },
-   "sourceSize": {
-    "w": 72,
-    "h": 52
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9615
-   }
-  },
-  "unit/villager/die/3/4": {
-   "frame": {
-    "x": 1944,
-    "y": 1169,
-    "w": 72,
-    "h": 52
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 72,
-    "h": 52
-   },
-   "sourceSize": {
-    "w": 72,
-    "h": 52
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9615
-   }
-  },
-  "unit/villager/farm/0/3": {
-   "frame": {
-    "x": 1150,
-    "y": 1169,
-    "w": 64,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 64,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 64,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/villager/forage/3/3": {
-   "frame": {
-    "x": 1215,
-    "y": 1169,
-    "w": 64,
-    "h": 80
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 64,
-    "h": 80
-   },
-   "sourceSize": {
-    "w": 64,
-    "h": 80
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.975
-   }
-  },
-  "unit/villager/idle/1/0": {
-   "frame": {
-    "x": 1765,
-    "y": 1169,
-    "w": 52,
-    "h": 64
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 52,
-    "h": 64
-   },
-   "sourceSize": {
-    "w": 52,
-    "h": 64
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.9688
-   }
-  },
-  "unit/villager/walk/4/0": {
-   "frame": {
-    "x": 1818,
-    "y": 1169,
-    "w": 52,
-    "h": 64
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 52,
-    "h": 64
-   },
-   "sourceSize": {
-    "w": 52,
-    "h": 64
+    "h": 96
    },
    "anchor": {
     "x": 0.5,
@@ -3104,7 +2528,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 2048,
-   "h": 1250
+   "h": 818
   },
   "scale": 2,
   "bannerfall": {

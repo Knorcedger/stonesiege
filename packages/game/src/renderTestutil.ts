@@ -38,6 +38,7 @@ const UNIT_FRAME = frameOf(48, 72);
 export const fakeAssets = {
   tryResolve: (name: string) => (name.startsWith('bld/') ? BUILDING_FRAME : UNIT_FRAME),
   resolveFrame: (name: string) => (name.startsWith('bld/') ? BUILDING_FRAME : UNIT_FRAME),
+  getPlayerRampCss: () => ['#88aaff', '#4466cc', '#223366'],
   contentTopPx: () => 0,
   frameCount: () => 4,
 } as unknown as GameAssets;

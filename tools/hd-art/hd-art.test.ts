@@ -215,9 +215,28 @@ describe('complete HD art override contract', () => {
     const frames = Object.assign({}, ...hdAtlases().map(({ atlas }) => atlas.frames));
     expect(frames['bld/house/dark/done'].anchor).toEqual({ x: 0.5, y: 0.6591 });
     expect(frames['bld/barracks/done'].anchor).toEqual({ x: 0.5, y: 0.6199 });
-    expect(frames['obj/farm/3'].anchor).toEqual({ x: 0.5, y: 0.399 });
+    expect(frames['obj/farm/3'].anchor).toEqual({ x: 0.5, y: 0.5288 });
     expect(frames['obj/tree/0'].anchor).toEqual({ x: 0.5, y: 0.9688 });
     expect(frames['obj/berries'].anchor).toEqual({ x: 0.5, y: 0.9063 });
+  });
+
+  it('spreads a farm over the whole plot it occupies', () => {
+    const frames = Object.assign({}, ...hdAtlases().map(({ atlas }) => atlas.frames));
+    const plotWidth = buildings.farm.size * 128;
+    for (const stage of [0, 1, 2, 3, 4]) {
+      const name = `obj/farm/${stage}`;
+      const visible = frameVisibleBounds(name);
+      const centre = frames[name].anchor.y * frames[name].frame.h;
+      expect(visible.right - visible.left, `${name} width`).toBeGreaterThan(plotWidth * 0.95);
+      expect(visible.right - visible.left, `${name} width`).toBeLessThanOrEqual(plotWidth);
+      // The south corner of the field sits on the south corner of the plot.
+      expect(Math.abs(visible.bottom - centre - plotWidth / 4), `${name} south corner`).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('draws sown, ripe and exhausted fields differently', () => {
+    const [sown, ripe, spent] = ['obj/farm/0', 'obj/farm/3', 'obj/farm/4'].map(framePixelsHash);
+    expect(new Set([sown, ripe, spent]).size).toBe(3);
   });
 
   it('centers gold and stone piles on their logical resource origin', () => {

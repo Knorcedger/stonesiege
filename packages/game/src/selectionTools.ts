@@ -106,6 +106,43 @@ export function idleUnits(state: GameState, player: PlayerId, cat: IdleCategory)
   return out;
 }
 
+/** A living own fighter: not a worker, not food, and not tucked inside a building. */
+export function isOwnSoldier(e: Entity, player: PlayerId): boolean {
+  const def = gameData.units[e.defId];
+  return e.kind === 'unit' && e.player === player && e.hp > 0 && e.activity !== 'dying'
+    && e.garrisonedIn === undefined && e.defId !== 'villager'
+    && !(def?.herdable || def?.huntable);
+}
+
+/** The whole army, idle or busy, in stable order (hold on the idle-military badge). */
+export function allMilitaryIds(state: GameState, player: PlayerId): EntityId[] {
+  const out: EntityId[] = [];
+  for (const e of state.entities.values()) if (isOwnSoldier(e, player)) out.push(e.id);
+  return out;
+}
+
+/**
+ * Shift-selection: add to what is selected, or take back out what already was
+ * (`toggle`, for single clicks). Units and buildings never share a selection,
+ * and somebody else's units are replaced rather than extended.
+ */
+export function extendSelection(
+  current: readonly Entity[], added: readonly Entity[], player: PlayerId, toggle = false,
+): EntityId[] {
+  const addedIds = added.map((e) => e.id);
+  const kind = added[0]?.kind;
+  const base = current.filter((e) => e.player === player);
+  if (added.some((e) => e.player !== player)) return addedIds;
+  if (base.length === 0 || base.some((e) => e.kind !== kind)) return addedIds;
+  const ids = new Set(base.map((e) => e.id));
+  if (toggle && addedIds.every((id) => ids.has(id))) {
+    for (const id of addedIds) ids.delete(id);
+  } else {
+    for (const id of addedIds) ids.add(id);
+  }
+  return [...ids];
+}
+
 /** Filter a saved control group down to its still-living members (order kept). */
 export function liveGroupIds(state: GameState, ids: EntityId[]): EntityId[] {
   const out: EntityId[] = [];

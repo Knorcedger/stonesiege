@@ -56,6 +56,8 @@ export const TOP_BAR_GAP_PX = 6;
  * instead of guessing; unset means nothing is selected and the column is free.
  */
 export const HUD_RIGHT_CLUSTER_TOP_VAR = '--bf-right-cluster-top';
+/** The same cluster's left edge (px, root-relative). */
+export const HUD_RIGHT_CLUSTER_LEFT_VAR = '--bf-right-cluster-left';
 
 /**
  * CSS variables the objectives panel publishes onto the safe-area root: the

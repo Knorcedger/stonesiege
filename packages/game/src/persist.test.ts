@@ -11,7 +11,7 @@ import { fp, TICKS_PER_SECOND, type Entity, type GameConfig } from '@bf/sim/type
 import {
   campaignSlot, clearSnapshot, decodeSnapshot, encodeSnapshot, hasSnapshot, listSaves, loadSnapshot,
   mostRecentSave, PRACTICE_SLOT, replaySnapshot, replaySnapshotIncrementally,
-  resetSaveIndexCache, savedMatchLabel, saveForCampaign, saveSnapshot,
+  resetSaveIndexCache, savedMatchLabel, saveForCampaign, saveSnapshot, saveSnapshotDetailed,
   scenarioFingerprint, SNAPSHOT_VERSION, slotForSnapshot, trySerialize,
   type CommandLog, type PracticeSnapshot, type ScenarioSnapshot,
 } from './persist';
@@ -150,6 +150,16 @@ describe('decodeSnapshot (defensive intake)', () => {
     expect(decodeSnapshot(encodeSnapshot(withMatchId))).toEqual(withMatchId);
     const withTallies = { ...valid(), tallies: { ...emptyTallies(4), foodGathered: 120 } };
     expect(decodeSnapshot(encodeSnapshot(withTallies))).toEqual(withTallies);
+  });
+
+  it('keeps the match when only its last-seen resources are damaged', () => {
+    for (const snapshot of [valid(), validScenario()]) {
+      for (const bad of [null, 'junk', { version: 99 }, { entries: [{ id: 'x' }] }]) {
+        const restored = decodeSnapshot(JSON.stringify({ ...snapshot, resourceMemory: bad }));
+        expect(restored).toEqual(snapshot);
+        expect(restored!.resourceMemory).toBeUndefined();
+      }
+    }
   });
 
   it('migrates version-2 Hard saves to the equivalent new Medium AI', () => {
@@ -448,6 +458,32 @@ describe('per-campaign save slots', () => {
       const slots = listSaves().map((e) => e.slot);
       expect(slots).not.toContain(campaignSlot('wallace'));
       expect(slots).toContain(campaignSlot('genghis'));
+    });
+  });
+
+  it('names the saves it had to remove, so the player can be told', () => {
+    const one = encodeSnapshot(scenarioSave('wallace-01-ledger', 100)).length;
+    withStore(one * 3)(() => {
+      const evicted = ['wallace-01-ledger', 'joan-02-orleans', 'genghis-01-empty-camp'].flatMap((id, i) => {
+        const result = saveSnapshotDetailed(scenarioSave(id, 100 * (i + 1)));
+        expect(result.stored).toBe(true);
+        return result.evicted.map((e) => e.slot);
+      });
+      expect(evicted[0]).toBe(campaignSlot('wallace')); // oldest first
+      for (const slot of evicted) expect(hasSnapshot(slot)).toBe(false);
+      expect(evicted).toHaveLength(3 - listSaves().length); // every loss is reported
+    });
+  });
+
+  it('gives the other saves back when even removing them does not make room', () => {
+    const one = encodeSnapshot(scenarioSave('wallace-01-ledger', 100)).length;
+    withStore(one * 3)(() => {
+      saveSnapshot(scenarioSave('wallace-01-ledger', 100));
+      const huge = scenarioSave('genghis-01-empty-camp', 300);
+      huge.log = Array.from({ length: one }, (_, tick) => [tick, []] as CommandLog[number]);
+      expect(saveSnapshotDetailed(huge)).toEqual({ stored: false, evicted: [] });
+      expect(loadSnapshot(campaignSlot('wallace'))?.tick).toBe(100);
+      expect(listSaves().map((e) => e.slot)).toEqual([campaignSlot('wallace')]);
     });
   });
 });

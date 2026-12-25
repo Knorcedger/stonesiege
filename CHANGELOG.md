@@ -18,6 +18,59 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   minutes long, and a few of Wallace's economy chapters are longer than the card used to say.
 - Villagers who begin a chapter standing in their fields or beside the trees now start working at
   once. In four Wallace chapters they stood idle until told.
+- Clicking a unit on its body or head selects that unit, not the building behind it.
+- The arrow to an off-screen objective stands beside the selection and objectives panels, never on or
+  under them.
+- On a portrait phone the clock, help and pause buttons stay together at the right of the top bar.
+- The end-of-match summary no longer counts sheep as units lost, slain or standing.
+- The current objective is shown once; the open list no longer repeats it over the battlefield.
+- Roads stay unbroken where they leave dirt for grass; a green outline used to cross them.
+- Matches no longer hitch four times a second: redrawing the minimap took longer than a whole frame.
+- Raiders, crossbowmen, housecarls, mangudai and fading bodies wear their owner's colour instead of
+  showing patches of magenta.
+- Farm fields fill the whole plot they occupy, and a freshly sown or exhausted field no longer looks
+  ripe.
+- Objectives that count enemies down say how many are left instead of "Units 0/0".
+- A large army sets off together. On big maps the last soldiers of a sixty-strong formation used to
+  stand still for more than three seconds after the order.
+- Crossbowmen, monks, archers and other troops no longer lose the top of their heads in some
+  directions, soldiers stay the same size when they stop or strike, and a falling body or a raised
+  weapon is no longer cut off at the edge of its picture.
+- Leaving a match no longer costs it: **Save & exit** is the main way out of the pause menu and only
+  leaves once the save is stored, with Resign beside it. A failed autosave, or an older save removed
+  to make room, is now announced, and a save that cannot be stored no longer deletes other matches.
+- Android and browser Back undo the topmost thing first (Help, building placement, an armed order,
+  the pause menu) and otherwise pause, instead of jumping out of what you were doing. Esc resumes a
+  paused match.
+- Sound comes back after a phone call or app switch on iOS.
+- The end screen keeps its buttons in view on phones while the statistics scroll.
+- Undo stays up for five seconds and other notices no longer replace it. Notices use unit and
+  building names instead of internal ids.
+- One trackpad swipe zooms one level instead of all of them, sideways scrolling no longer zooms, and
+  the map stops scrolling when the pointer leaves the window or the match is paused.
+- Browser shortcuts such as Cmd+S no longer move the map, and a slow mouse click is no longer taken
+  for a long press.
+- Menus, loading screens and the HUD keep clear of notches and rounded corners.
+- Villagers no longer drop their job and stand idle when they cannot get to a resource. In a crowd
+  at a forest edge they wait a moment, then take the next tree they can reach, and they only give
+  up when nothing similar is reachable nearby.
+- Villagers who finish a lumber camp, mill, or mining camp start on the nearest matching resource.
+  A group sent to one farm spreads out over the free farms around it. Placing a building where a
+  villager is working moves them aside without making them forget the job.
+- A rally point on a resource that has run out sends new villagers to the next one nearby, and a
+  rally on a farm that already has a farmer sends them to a free farm. Soldiers rallied to a
+  resource simply walk there.
+- Rally points set on open ground work again. The game confirmed them but never applied them.
+- Villagers who run into a Town Center or tower during a raid come back out by themselves about nine
+  seconds after the last enemy leaves, and go back to their old job or similar work close to it.
+  Villagers you garrison yourself, or call in with the Town Bell, still wait for your order.
+- One enemy scout no longer sends the whole village into hiding. Only the villager it hits runs, and
+  the general alarm needs at least two enemy soldiers nearby. Villagers who find the shelter full
+  return to work instead of forgetting their job.
+- Sending villagers to a resource you remember under the fog works even if it has been used up since.
+  They walk there and take the next one of the same kind close by, or stop at the spot if there is
+  none. Before, they ignored the order. Rally points on remembered resources behave the same way.
+
 - Militia, men-at-arms, longswordsmen, champions, and the campaign heroes drawn as champions now
   walk instead of gliding backwards. Their authored movement sheet held one standing pose in every
   cell, so once the sheet's sideways drift was corrected there was no gait left in it: the legs
@@ -28,6 +81,47 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   direction: its planted foot travelled with the unit instead of against it, and the rear-facing
   cycle read its foot heights from the front-facing table.
 
+- Fighting, falling buildings, corpses and work under the fog of war can no longer be seen or heard,
+  so hidden enemies do not give themselves away.
+- Moving the view across a large map no longer stutters or keeps piling up memory. The ground is
+  prepared a little at a time, just ahead of the camera, and a match now loads only the artwork of
+  the units and buildings that are in it.
+- A saved match no longer disappears when only its record of last-seen resources is damaged. The match
+  loads and the record is rebuilt.
+- The minimap no longer rebuilds what you know about every tree and mine several times a second, which
+  wasted battery on phones. Forests now have their own colour on it.
+- Anonymous gameplay counts survive a dropped connection: unsent events wait in memory and go out when
+  the device is back online. Nothing new is stored on the device, and turning them off still discards
+  everything.
+
+### Changed
+
+- Fields, dirt, sand and snow now meet grass along worn, wandering edges, where whole patches
+  used to end in a ruler-straight line.
+- Soldiers and villagers wear their owner's colour as clothing: tunics, hoods, habits, coats and kilts
+  take the dye, with folds and shadows, in place of a flat ribbon across the chest.
+- Campaign heroes keep natural faces, leather and horses. Their own colour now sits on their mail and
+  cloth and no longer washes over the whole figure.
+- Water moves: ripples and glints drift across rivers, foam washes along the bank and the ground beside
+  it is damp. The ruled dashes that repeated across every river are gone.
+- Zooming follows your fingers and stays where you leave it. The wheel, keys and buttons glide between
+  levels, with a new one between the two widest views.
+- Soldiers, horses and siege engines step in time with the ground they cover, and a unit held up in a
+  crowd stands still instead of marching on the spot.
+- The battlefield no longer looks like one repeated tile. Ground variants are scattered properly
+  instead of repeating every four tiles, meadows shift between lush and sun-bleached, water darkens
+  away from the bank, and tufts, flowers and stones grow in the open country between roads.
+- Units, animals, trees, resources and buildings now cast soft shadows, so they stand on the ground
+  instead of floating over it.
+- The edge of the fog of war is a soft curve instead of a staircase of tiles.
+- You can tell whose everything is. Buildings fly their owner's banner and stand on a kerb in the
+  owner's colour, stone walls carry shields, and every soldier stands on a disc of that colour.
+  Buildings you remember under the fog keep their colours too.
+- Blows land. Infantry and cavalry lunge into their target with a visible cut, siege engines kick
+  back when they shoot, arrows and stones are larger with a trail and a shadow on the ground, and
+  taking a hit warms a building's colours instead of painting it solid red.
+- Damaged buildings smoke, then burn, and collapse in a cloud of dust.
+
 ### Added
 
 - **Thirty-six campaign chapters with their own battlefields.** The Henry V, Hardrada, Joan of Arc,
@@ -35,6 +129,18 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   has its own ground, starting force, and mid-mission turn drawn from its story. Journeys meet
   ambushes on the road, field battles end by taking the enemy's ground, and holding a camp needs
   you to defend it: leaving the game alone no longer wins.
+- **Learn to play.** New players are offered the first Wallace chapter as the main title action.
+  Practice starts on Beginner until the first win, and a finished practice match offers Play again
+  and, after a defeat, an easier opponent.
+- **How to control**, in Help and in the pause menu, lists the touch gestures or the mouse and
+  keyboard controls for the device in use. Two one-time tips point out idle villagers and box
+  selection when they first matter. Help now pauses the match.
+- Touch: a ring and a light vibration show when a hold has registered, holding the soldier badge
+  selects the whole army, holding a button explains it, and ×5 queues five units per tap. Buttons are
+  at least 44 px, the text is larger, and the minimap is smaller in landscape and can be dragged.
+- Desktop: Shift adds to the selection, Ctrl+1 to 4 saves a group and 1 to 4 selects it, `.` finds
+  the next idle villager, `H` goes to the Town Center, and edge scrolling can be turned off. The
+  command that used the letter H now uses N.
 - Campaign heroes now stand out from the troops around them. William Wallace and every
   other named hero wear their own colour, draw noticeably larger, and carry their own
   star marker — one on the ground at their feet, one floating above them — plus a pip

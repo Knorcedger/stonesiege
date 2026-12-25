@@ -114,7 +114,9 @@ export function discardControlAction(armed: boolean): 'arm' | 'discard' {
 
 const LOADING_CSS = `
 .bf-loading { position:absolute; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center;
-  box-sizing:border-box; padding:clamp(18px,5vw,64px); overflow:auto; color:#E9D4A7;
+  box-sizing:border-box; overflow:auto;
+  padding:max(clamp(18px,5vw,64px),calc(8px + var(--bf-safe-area-top,0px))) max(clamp(18px,5vw,64px),calc(8px + var(--bf-safe-area-right,0px)))
+    max(clamp(18px,5vw,64px),calc(8px + var(--bf-safe-area-bottom,0px))) max(clamp(18px,5vw,64px),calc(8px + var(--bf-safe-area-left,0px))); color:#E9D4A7;
   background:radial-gradient(ellipse at 50% 38%,rgba(230,192,74,.08),transparent 58%),#16100a;
   font:500 18px "Alegreya Sans","Trebuchet MS",sans-serif; letter-spacing:.35px; }
 .bf-loading.has-art { align-items:flex-end; justify-content:flex-start; isolation:isolate; }
@@ -155,7 +157,7 @@ const LOADING_CSS = `
 .bf-loading-track.indeterminate .bf-loading-fill { animation:bf-loading-sweep 1.25s ease-in-out infinite; }
 @keyframes bf-loading-sweep { from { transform:translateX(-120%); } to { transform:translateX(340%); } }
 .bf-loading-meta { display:flex; justify-content:space-between; gap:16px; min-height:20px;
-  margin-top:8px; color:#9F835B; font-size:13px; line-height:1.35; }
+  margin-top:8px; color:#B99A6B; font-size:13px; line-height:1.35; }
 .bf-loading-detail { text-align:left; }
 .bf-loading-value { min-width:42px; text-align:right; color:#DABE8D; font-variant-numeric:tabular-nums; }
 .bf-loading-actions { display:none; gap:10px; margin-top:24px; }
@@ -165,24 +167,25 @@ const LOADING_CSS = `
 .bf-loading.failed .bf-loading-detail { max-width:460px; text-align:center; color:#B99A6B; }
 .bf-loading.has-art.failed .bf-loading-meta { justify-content:flex-start; }
 .bf-loading.has-art.failed .bf-loading-detail { text-align:left; }
-.bf-loading-btn { flex:1; padding:11px 14px; color:#1A1208; background:linear-gradient(#EFDDB5,#DABE8D);
+.bf-loading-btn { flex:1; min-height:44px; padding:9px 14px; color:#1A1208; background:linear-gradient(#EFDDB5,#DABE8D);
   border:1px solid #B99A6B; border-radius:4px; box-shadow:0 2px 0 #8A6414; cursor:pointer;
   font:600 16px "Alegreya Sans","Trebuchet MS",sans-serif; letter-spacing:.5px; }
 .bf-loading-btn.ghost { color:#DABE8D; background:none; border-color:#64492B; box-shadow:none; }
 .bf-loading-btn.danger { color:#F2E6CB; background:#6E2118; border-color:#A24737; box-shadow:none; }
 .bf-loading-btn:focus-visible { outline:3px solid #FFE98A; outline-offset:3px; }
 @media (max-width:520px) {
-  .bf-loading { padding:14px; }
+  .bf-loading { padding:max(14px,calc(8px + var(--bf-safe-area-top,0px))) max(14px,calc(8px + var(--bf-safe-area-right,0px)))
+    max(14px,calc(8px + var(--bf-safe-area-bottom,0px))) max(14px,calc(8px + var(--bf-safe-area-left,0px))); }
   .bf-loading.has-art .bf-loading-card { padding:18px 18px 16px; }
   .bf-loading-chapter { font-size:20px; }
-  .bf-loading-campaign { font-size:10.5px; letter-spacing:1px; }
+  .bf-loading-campaign { font-size:12px; letter-spacing:1px; }
   .bf-loading-actions { flex-direction:column; }
 }
 @media (max-height:560px) {
   .bf-loading.has-art .bf-loading-card { padding:14px 18px 13px; }
   .bf-loading-story { margin-bottom:10px; padding-bottom:9px; }
   .bf-loading-chapter { font-size:19px; }
-  .bf-loading-setting { margin-top:3px; font-size:11.5px; }
+  .bf-loading-setting { margin-top:3px; font-size:12px; }
   .bf-loading-stakes { margin-top:5px; font-size:12px; }
   .bf-loading.has-art .bf-loading-mark { display:none; }
   .bf-loading.has-art h1 { margin-bottom:5px; font-size:19px; }

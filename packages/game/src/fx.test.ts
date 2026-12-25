@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fp, type Entity, type EntityId, type GameState, type PlayerId } from '@bf/sim/types';
+import { fp, type Entity, type EntityId, type GameState, type PlayerId, type SimEvent } from '@bf/sim/types';
 import type { GameAssets } from './assets';
 import { tileToWorld } from './camera';
 import { FxLayer } from './fx';
@@ -133,6 +133,40 @@ describe('target-aimed order feedback', () => {
     entities.set(own.id, { ...own, x: fp(14), tileX: 14 });
     fx.update(state, 106);
     expect(ping.x).toBe(tileToWorld(14, 9).x);
+    fx.destroy();
+  });
+});
+
+describe('effects under the fog', () => {
+  const shot = {
+    kind: 'projectileFired', fromId: 90, targetId: 91,
+    x0: fp(4), y0: fp(4), x1: fp(12), y1: fp(4), flightTicks: 20, arc: 'flat', hit: true,
+  } as unknown as SimEvent;
+
+  it('draws a shot only while it crosses a tile in sight', () => {
+    const fx = new FxLayer({} as GameAssets, HUMAN);
+    const dark: Array<[number, number]> = [4, 5, 6, 7].map((x) => [x, 4]);
+    const { state } = harness([], fogExcept(dark));
+    fx.onSimEvents(state, [shot], 100);
+    const arrow = fx.air.children[1];
+    fx.update(state, 104);
+    expect(arrow.visible).toBe(false);
+    fx.update(state, 115);
+    expect(arrow.visible).toBe(true);
+    fx.destroy();
+  });
+
+  it('does not flash a blow the player cannot see', () => {
+    const victim = {
+      id: 91 as EntityId, kind: 'unit', defId: 'militia', player: ENEMY,
+      x: fp(8), y: fp(9), tileX: 8, tileY: 9, facing: 0, hp: 20, maxHp: 40, activity: 'idle',
+    } as Entity;
+    const blow = { kind: 'attackImpact', attackerId: 90, targetId: 91, damage: 4, melee: false } as unknown as SimEvent;
+    const fx = new FxLayer({} as GameAssets, HUMAN);
+    fx.onSimEvents(harness([victim], fogExcept([[8, 9]])).state, [blow], 100);
+    expect(fx.air.children).toHaveLength(1);
+    fx.onSimEvents(harness([victim]).state, [blow], 100);
+    expect(fx.air.children).toHaveLength(2);
     fx.destroy();
   });
 });

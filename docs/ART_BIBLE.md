@@ -59,7 +59,7 @@ dark → light; "base" is the default fill tone, dark = shadow step, light = lit
 | `leafLight` | `#5B8A3B` | foliage ramp 4 — canopy lit crown |
 | `waterDeep` | `#1D4763` | water ramp 1 — deep fill |
 | `waterBase` | `#2C6283` | water ramp 2 — base fill |
-| `waterLight` | `#4884A4` | water ramp 3 — shimmer bands, shore foam |
+| `waterLight` | `#4884A4` | water ramp 3 — shore foam |
 
 ### Material ramps
 
@@ -108,7 +108,7 @@ dark → light; "base" is the default fill tone, dark = shadow step, light = lit
 | `uiWoodBase` | `#46331F` | HUD wood ramp 2 — panel plank texture |
 | `uiWoodLight` | `#64492B` | HUD wood ramp 3 — panel bevels |
 | `outline` | `#1A1208` | THE outline color; also HUD outermost border |
-| `highlight` | `#F4EEDD` | warm white — glints, selection ring, text, water sparkle |
+| `highlight` | `#F4EEDD` | warm white — glints, selection ring, text |
 | `berryRed` | `#A62E3E` | berries, blacksmith embers, meat, wolf eyes |
 
 Drop shadows are `#000000` at **alpha 88** (≈35%) — the only translucent paint allowed
@@ -148,10 +148,17 @@ contains masked frames. (Baked preserves the 3-tone shading; tinting would flatt
 Rules of use:
 - Author player-color areas with all three mask tones so the swap keeps the top-left
   light model (light on upper-left of the area, dark on lower-right / folds).
+- **Ownership is worn, never overlaid.** On HD units the mask covers a garment that is in the
+  render: a tunic, hood, habit, coat, kilt or caparison. `tools/hd-art/cloth.ts` finds that garment
+  by colour and keeps its folds by choosing the mask tone from its light. Rectangular sashes and
+  ribbons are not allowed. Figures are lifted whole from their sheets (`figures.ts`), and a pose
+  that swings or falls gets the canvas it needs (`padding.ts`), so nothing is cut at a cell edge.
 - Player color must cover **8–20%** of a unit's opaque pixels — enough to read team at
   1×, never the whole body. Assetgen asserts this range in a post-pass check; the
   assert reads the **per-defId override table in §9.4** (monk and owned animals sit
   deliberately below the default band).
+  HD units follow the garment instead: a villager's tunic is close to half of the figure, while
+  mounted archers show little more than saddle cloth and sleeves.
 - `gray` (idx 6) is deliberately lighter and cooler than the stone ramp; still, never
   place gray banners directly against `stonePale` without the 1 px outline between.
 
@@ -171,8 +178,8 @@ picking variants per-coordinate hash at runtime.
 | `grass` | `grassBase` | ~70 single px: 60% `grassLight`, 40% `grassDark`; plus 4–6 two-px horizontal dashes of `grassDark` | 4 — v0/v1 plain seeds; v2 adds 2 grass tufts (3 px "Ʌ" of `grassLight` over `grassDark`); v3 adds one `dirtLight` bare patch (5×3 px ellipse, 50% dither edge) |
 | `dirt` | `dirtBase` | ~50 px: 50% `dirtDark`, 30% `dirtLight`, 20% `dirtPale`; 3–5 pebbles (2×1 `dirtDark` with 1 px `dirtLight` top) | 3 — v2 adds a dry crack: 6–10 px meandering 1 px `dirtDark` polyline |
 | `forest` (floor under trees) | `grassShadow` | ~80 px litter: 50% `leafShadow`, 30% `grassDark`, 20% `dirtDark`; 2–3 root knuckles (2×2 `woodDark`) | 3 |
-| `water` | `waterBase` | 3 horizontal shimmer bands: rows y=8/16/24 dashed `waterLight` (dash 4 px, gap 6 px, x-offset differs per variant); ~10 px `waterDeep` speckle below center; 1–2 single `highlight` sparkle px | 4 (band offsets shift +2 px per variant — tiling water looks alive without animation) |
-| `shallows` | `waterLight` | broad dithered sand/gravel bed patches (`dirtPale`/`dirtLight`) so the bottom is plainly visible, sparse `waterBase`/`stoneLight` speckle, 1–2 stones breaking the surface, broken `highlight` ripple bands | 3 |
+| `water` | `waterBase` | still water: 9 short level `waterDeep` strokes (2–6 px) placed at random. Nothing on fixed rows — marks that repeat at the same height line up from tile to tile. Ripples, glints and foam are drawn live over it (`packages/game/src/water.ts`) | 4 |
+| `shallows` | `waterLight` | broad dithered sand/gravel bed patches (`dirtPale`/`dirtLight`) so the bottom is plainly visible, sparse `waterBase`/`stoneLight` speckle, 1–2 stones breaking the surface, short random `highlight` ripples | 3 |
 | `sand` | `dirtPale` | sparse earth/thatch flecks and short wind-ripple dashes | 3 |
 | `road` | `dirtLight` | packed earth, never one flat tone: dithered damp/dry patches (`dirtBase`/`dirtPale`), grit fleck, 1–3 loose stones, 1–2 potholes (`dirtDark` core, dithered `dirtBase` rim), weed tufts. Unlike every other terrain this frame does NOT fill its diamond: roads are ribbons laid over the ground (§3.3), and this one is the junction patch — a crossroads or a lone tile | 4 |
 | `farmland` (under farm objects, optional) | `dirtBase` | plow rows: 1 px `dirtDark` lines parallel to the NW edge every 4 px, `dirtLight` line adjacent (furrow highlight) | 2 |
@@ -233,9 +240,16 @@ stays ordinary shallow water.
 Recipe: `waterLight` base; gravel bars laid on smooth value noise in the road's own earth
 tones (`dirtLight`/`dirtPale`, ~45% of the diamond) so the track reads as continuing under
 the water; ~26 px `waterBase`/`stoneLight` speckle; 4–5 stepping stones (`stonePale` crown,
-`stoneBase` shoulder, `waterBase` wet shadow, broken `highlight` ripple); three broken
-`highlight` current lines. Water still covers most of the tile: a crossing must never read
+`stoneBase` shoulder, `waterBase` wet shadow, broken `highlight` ripple); a few short
+`highlight` ripples at random places, never ruled lines that repeat from tile to tile. Water still covers most of the tile: a crossing must never read
 as dry ground standing in the middle of a river.
+
+#### Ground borders wander
+
+Borders between grass, dirt, sand, snow and farmland are drawn a few tiles off the authored line,
+by smooth noise (`wornGround` in `groundDetail.ts`), so a rectangular patch never shows a ruled
+edge. Water, cliffs and roads keep their exact tiles, as does ground within two tiles of water or a
+cliff. The sim map, minimap, placement and pathing are untouched.
 
 #### Roads are ribbons, not tiles
 
@@ -737,11 +751,12 @@ These are drawn by the renderer, not assetgen, but must stay on-palette:
 - **Campaign heroes**: heroes alias a rank-and-file rig (`UnitDef.sprite`), and in the
   HD pack a hero and his militia are the same frames, so the renderer marks them
   instead of the atlas. Per hero, from `UnitDef.heroCloth` (a master-palette ramp,
-  light/mid/dark): the rig's cloth AND metal ramps are palette-swapped to it — which
-  of the two a rig uses depends on its tier, so both are needed — the sprite is
-  multiplied by the ramp's light tone, lifted to a `0xE8` peak and deepened by a
-  saturation exponent (the accent's only carrier on pre-rendered HD art), and the art
-  draws at 1.3×. The marker is a pair of stars in that same hero colour over a dark
+  light/mid/dark): on fallback pixel art the rig's cloth AND metal ramps are
+  palette-swapped to it (which of the two a rig uses depends on its tier); on
+  pre-rendered HD art the greys and muted cloth are dyed towards the ramp's light tone
+  at their own brightness, while skin, leather, wood, horse coats and most of the shine
+  on bright steel stay natural (`dyePixel` in `recolor.ts`). The sprite as a whole is
+  never tinted. The art draws at 1.3×. The marker is a pair of stars in that same hero colour over a dark
   rim with a `highlight` core — an eight-pointed star squashed onto the floor plane at
   the feet (its deep 0.28 inner radius is what keeps eight points spiky at marker size
   rather than closing into a disc), and a five-pointed star above the health bar —

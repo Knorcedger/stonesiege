@@ -2,7 +2,7 @@
 // Top resource/pop/age bar (with idle-villager/idle-military cycle badges),
 // selection info panel, context-sensitive command card (train / build /
 // military verbs) with cost tooltips + queue progress, control-group chips,
-// undo toast (~2 s), pause overlay, placement confirm/cancel.
+// undo toast (~5 s), pause overlay, placement confirm/cancel.
 // Styling follows ART_BIBLE §8 (dark wood + parchment + gold).
 // Fonts: Cinzel = display/headers only; Alegreya Sans = body text. NUMERALS
 // (.bf-num) add tabular-nums so counters keep a fixed width and do not jitter
@@ -31,13 +31,19 @@ import { PENDING_COMMAND_KINDS } from '@bf/sim/commands';
 import { TRAIN_QUEUE_CAP } from '@bf/sim/production';
 import { formatRatio } from './format';
 import {
-  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
+  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_LEFT_VAR,
+  HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
   hudStageExtentPercent, measuredRightClusterTopPx, measuredTopBarClearPx,
   cardOverflowsBound, OBJECTIVES_HEAD_BOTTOM_VAR, OBJECTIVES_HEAD_GAP_PX,
   rightClusterMaxHeightPx, TOP_BAR_CLEAR_PX,
 } from './layout';
 import { buildSettingsControls } from '../settingsUi';
-import { hideGameTooltip, setGameTooltip, showGameTooltip } from '../tooltip';
+import {
+  hideGameTooltip, setGameTooltip, showGameTooltip, TOUCH_TIP_HOLD_MS, TOUCH_TIP_MS,
+} from '../tooltip';
+import { isCoarsePointer } from '../pointer';
+import { renderControlsList, tooltipIntro } from './controlsHelp';
+import { trapFocus } from './focusTrap';
 import type { UnitDisplayStats } from '../simBridge';
 import { formatMatchTime } from './summary';
 import { getSettings, onSettingsChanged, updateSettings } from '../settings';
@@ -93,6 +99,15 @@ export interface HudHost {
   /** Change construction/training/research timing without changing movement speed. */
   setProductionSpeed(speed: ProductionSpeed): void;
   resign(): void;
+  /**
+   * Store the match and go to the title. False, and nothing happens, when the
+   * device could not keep the save.
+   */
+  saveAndExit(): boolean;
+  /** Go to the title without a save (offered only after saveAndExit failed). */
+  exitWithoutSaving(): void;
+  /** Why the latest autosave was not kept, or null while saving works. */
+  getSaveProblem(): string | null;
   /** Audible preview for the pause-overlay volume sliders (uiTap on release). */
   playUiSound(): void;
   /** Back to the title screen — the pause overlay's exit while spectating a finished match. */
@@ -102,10 +117,23 @@ export interface HudHost {
   /** Idle-unit badges (GDD: touch answer to AoE2's `.` hotkey). */
   getIdleCounts(): Record<IdleCategory, number>;
   cycleIdle(cat: IdleCategory): void;
+  /** Living own soldiers, idle or busy. */
+  getSoldierCount(): number;
+  /** Select the whole army (hold on the soldier badge). */
+  selectAllMilitary(): void;
   /** Control groups (GDD: saved-selection chips). */
   getGroupCounts(): number[];
   saveGroup(index: number): boolean;
   selectGroup(index: number): void;
+}
+
+/** Long enough to notice a wrong order, look for the button and reach it. */
+export const UNDO_TOAST_MS = 5000;
+const COACH_TIP_MS = 12000;
+
+/** Notices stay long enough to be read: a base, plus time per character. */
+export function infoToastMs(label: string): number {
+  return Math.min(6000, 1600 + label.length * 45);
 }
 
 const RESOURCES: ResourceType[] = ['food', 'wood', 'gold', 'stone'];
@@ -117,8 +145,8 @@ const AGE_LABEL: Record<string, string> = {
 const CARD_CELL = 44;
 const CARD_GAP = 4;
 const CARD_COLS = 5;
-/** Three five-button rows, excluding WASD so camera movement always wins. */
-export const COMMAND_HOTKEYS = ['q', 'e', 'r', 't', 'y', 'f', 'g', 'h', 'j', 'k', 'z', 'x', 'c', 'v', 'b'] as const;
+/** Three five-button rows, excluding WASD (camera) and H (Town Center). */
+export const COMMAND_HOTKEYS = ['q', 'e', 'r', 't', 'y', 'f', 'g', 'n', 'j', 'k', 'z', 'x', 'c', 'v', 'b'] as const;
 export const PAUSE_SAVE_HINT = 'StoneSiege keeps one resumable match for each campaign, plus one practice match, locally on this device. It autosaves every 15 seconds and when the app is backgrounded.';
 
 const SAVE_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -131,7 +159,7 @@ const SAVE_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  * game runs (and testable without pinning a timezone).
  */
 export function pauseSaveStatus(savedAt: Date | null): string {
-  if (savedAt === null) return 'No autosave stored on this device yet.';
+  if (savedAt === null) return 'Nothing autosaved since you opened this match.';
   const day = savedAt.getDate();
   const month = SAVE_MONTHS[savedAt.getMonth()];
   const year = savedAt.getFullYear();
@@ -233,12 +261,14 @@ export function syncPausePresentation(
   target: PausePresentationTarget,
   matchFinished: boolean,
   paused: boolean,
+  /** Help pauses the match too, but shows itself instead of the pause menu. */
+  showMenu = paused,
 ): void {
   target.button.textContent = matchFinished ? 'MENU' : paused ? '▶' : 'II';
   target.button.setAttribute('aria-label', matchFinished ? 'Return to menu' : paused ? 'Resume game' : 'Pause game');
   target.button.setAttribute('aria-pressed', String(!matchFinished && paused));
-  target.overlay.classList.toggle('show', paused);
-  target.overlay.setAttribute('aria-hidden', String(!paused));
+  target.overlay.classList.toggle('show', showMenu);
+  target.overlay.setAttribute('aria-hidden', String(!showMenu));
 }
 
 /**
@@ -272,7 +302,9 @@ const HUD_CSS = `
   flex-wrap:wrap; align-items:center; gap:2px 12px; padding:0 10px; pointer-events:auto; }
 .bf-res { display:flex; align-items:center; gap:5px; font-size:16px; }
 .bf-res canvas { width:22px; height:22px; image-rendering:auto; }
-.bf-age { margin-left:auto; font-size:16px; color:#E6C04A; letter-spacing:1px; }
+/* Age, clock, help and pause wrap as one group, so pause keeps its corner. */
+.bf-topend { margin-left:auto; display:flex; align-items:center; gap:inherit; }
+.bf-age { font-size:16px; color:#E6C04A; letter-spacing:1px; }
 .bf-time { min-width:42px; text-align:right; color:#DABE8D; font-size:18px; }
 .bf-btn { position:relative; pointer-events:auto; background:#46331F; color:#EFDDB5; border:1px solid #8A6414; border-radius:3px; font-family:inherit; font-size:14px; padding:3px 10px; cursor:pointer; }
 .bf-btn:active { transform:translate(1px,1px); }
@@ -283,6 +315,9 @@ const HUD_CSS = `
 .bf-idle { position:relative; display:flex; align-items:center; gap:3px; background:#46331F; border:1px solid #8A6414; border-radius:3px; padding:1px 5px; cursor:pointer; pointer-events:auto; color:#EFDDB5; font-family:inherit; }
 .bf-idle canvas { width:22px; height:22px; image-rendering:auto; }
 .bf-idle:disabled { opacity:0.4; cursor:default; }
+.bf-idle.none { opacity:0.65; }
+.bf-idle.hint { border-color:#FFE98A; animation:bfIdleHint 1.1s ease-in-out infinite; }
+@keyframes bfIdleHint { 0%,100% { box-shadow:0 0 0 1px rgba(255,233,138,.35); } 50% { box-shadow:0 0 0 3px rgba(255,233,138,.9), 0 0 14px rgba(230,192,74,.9); } }
 .bf-idlecount { font-family:"Alegreya Sans","Trebuchet MS",sans-serif; font-variant-numeric:tabular-nums; font-size:15px; line-height:1; color:#E6C04A; min-width:11px; text-align:center; }
 /* max-height is set inline from measurement (see rightClusterMaxHeightPx). The
    cluster is bottom-anchored, so without a bound a card taller than the screen
@@ -339,11 +374,11 @@ const HUD_CSS = `
 .bf-quicknav { display:flex; gap:4px; height:44px; }
 .bf-quickbtn { width:44px; height:44px; padding:1px; border:1px solid #8A6414; border-radius:3px; background:#2C1F12; cursor:pointer; pointer-events:auto; }
 .bf-quickbtn canvas { width:40px; height:40px; display:block; image-rendering:auto; }
-.bf-cmddir { position:absolute; right:1px; bottom:1px; min-width:25px; padding:0 2px; box-sizing:border-box; background:rgba(26,18,8,.92); border:1px solid #C29422; color:#F4EEDD; font:11px/12px "Alegreya Sans","Trebuchet MS",sans-serif; text-align:center; pointer-events:none; }
+.bf-cmddir { position:absolute; right:1px; bottom:1px; min-width:25px; padding:0 2px; box-sizing:border-box; background:rgba(26,18,8,.92); border:1px solid #C29422; color:#F4EEDD; font:12px/13px "Alegreya Sans","Trebuchet MS",sans-serif; text-align:center; pointer-events:none; }
 .bf-cmddir.out { color:#9ED0FF; border-color:#6D9CC4; }
 /* non-blocking warning badge (housed): the order still queues — never grays the button */
 .bf-cmdbadge { position:absolute; top:0; right:2px; font-size:13px; line-height:1; color:#E6C04A; text-shadow:1px 1px 0 #1A1208, -1px 1px 0 #1A1208, 1px -1px 0 #1A1208, -1px -1px 0 #1A1208; pointer-events:none; }
-.bf-cmdkey { position:absolute; left:1px; top:1px; min-width:12px; padding:0 2px; box-sizing:border-box; background:rgba(26,18,8,.9); color:#E6C04A; border:1px solid #64492B; font:11px/12px "Alegreya Sans","Trebuchet MS",sans-serif; text-align:center; pointer-events:none; }
+.bf-cmdkey { position:absolute; left:1px; top:1px; min-width:12px; padding:0 2px; box-sizing:border-box; background:rgba(26,18,8,.9); color:#E6C04A; border:1px solid #64492B; font:12px/13px "Alegreya Sans","Trebuchet MS",sans-serif; text-align:center; pointer-events:none; }
 /* wrap: TRAIN_QUEUE_CAP is 15 — 3 rows of 5 border-box 44px chips fit the 246px
    card. min-height is set from JS (QUEUE_BLOCK_PX) for buildings that can queue:
    the FULL block is reserved up front so chips appearing/completing never move
@@ -373,7 +408,14 @@ const HUD_CSS = `
 .bf-garrison.show { display:block; }
 .bf-goccrow { display:flex; gap:3px; flex-wrap:wrap; margin:4px 0 6px; }
 .bf-goccrow canvas { width:24px; height:24px; image-rendering:auto; border:1px solid #64492B; }
-.bf-toast { position:absolute; left:50%; bottom:120px; transform:translateX(-50%); padding:6px 10px; display:none; align-items:center; gap:10px; font-size:14px; pointer-events:auto; }
+/* One column for everything that pops up, so a tip, a notice and an Undo can
+   never land on top of each other. */
+.bf-toasts { position:absolute; left:50%; bottom:120px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; width:max-content; max-width:min(420px,calc(100% - 24px)); pointer-events:none; }
+.bf-toast { padding:6px 10px; display:none; align-items:center; gap:10px; font-size:14px; line-height:1.25; pointer-events:none; }
+.bf-toast.undo { pointer-events:auto; }
+.bf-coach { box-sizing:border-box; display:none; align-items:flex-start; gap:6px; max-width:320px; padding:10px 4px 10px 12px; color:#1A1208; background:linear-gradient(#F2E3B8,#DABE8D); border:1px solid #8A6414; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.45); font-size:15px; line-height:1.35; text-shadow:none; pointer-events:auto; }
+.bf-coach.show { display:flex; }
+.bf-coach button { flex:0 0 44px; width:44px; height:44px; margin:-10px 0; border:0; background:none; color:#1A1208; font:18px/1 "Alegreya Sans","Trebuchet MS",sans-serif; cursor:pointer; }
 .bf-toast.show { display:flex; }
 /* The shell stays within the safe-area root while each tab owns its scrolling.
    A short landscape phone therefore keeps Resume + navigation on screen even
@@ -390,7 +432,7 @@ const HUD_CSS = `
   border:1px solid #64492B; border-radius:4px; font:15px/1 "Alegreya Sans","Trebuchet MS",sans-serif; cursor:pointer; }
 .bf-pausetab[aria-selected="true"] { color:#1A1208; background:linear-gradient(#EFDDB5,#DABE8D);
   border-color:#B99A6B; box-shadow:0 1px 0 #8A6414; }
-.bf-pausetab:focus-visible, .bf-pauseresume:focus-visible { outline:3px solid #FFE98A; outline-offset:2px; }
+.bf-btn:focus-visible, .bf-pausetab:focus-visible, .bf-pauseresume:focus-visible { outline:3px solid #FFE98A; outline-offset:2px; }
 .bf-pausepanels { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
 .bf-pausepanel { min-height:0; padding:2px; }
 .bf-pausepanel.game { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -404,11 +446,23 @@ const HUD_CSS = `
 /* a wrapping sentence now, not the old one-word "Saved locally" span: same leading as the hint */
 .bf-pausestate { color:#E6C04A; font:14px/1.4 "Alegreya Sans","Trebuchet MS",sans-serif; }
 .bf-pauseleave { display:flex; flex-direction:column; }
-.bf-pauseleave .bf-btn { width:100%; min-height:44px; margin-top:auto; }
+.bf-pauseleave .bf-btn { width:100%; min-height:44px; margin-top:8px; font-size:16px; }
+.bf-pauseleave .bf-btn.quiet { background:none; color:#DABE8D; border-color:#64492B; }
+.bf-pauseleave .bf-btn.danger { color:#FFB9A8; border-color:#C05B4E; }
+.bf-savewarn { margin-top:8px; padding:7px 9px; color:#FFD9A8; background:rgba(132,35,24,.6); border:1px solid #D56A45; border-radius:4px; font:14px/1.35 "Alegreya Sans","Trebuchet MS",sans-serif; }
+.bf-savewarn:empty { display:none; }
+.bf-controls { display:grid; grid-template-columns:minmax(92px,auto) minmax(0,1fr); gap:7px 14px; margin:8px 0 0; color:#DABE8D; font:15px/1.35 "Alegreya Sans","Trebuchet MS",sans-serif; }
+.bf-controls dt { color:#E6C04A; }
+.bf-controls dd { margin:0; }
+.bf-pausesection + .bf-pausesection { margin-top:10px; }
+.bf-pausepanel.game .bf-pausesection { margin-top:0; }
 .bf-help { position:absolute; inset:0; background:rgba(10,8,5,.78); display:none; overflow-y:auto; pointer-events:auto; z-index:${HUD_LAYER.helpOverlay}; }
 .bf-help.show { display:flex; }
-.bf-helpbox { box-sizing:border-box; width:min(430px,calc(100% - 24px)); margin:auto; padding:20px; }
-.bf-helphead { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.bf-helpbox { box-sizing:border-box; width:min(560px,calc(100% - 24px)); margin:auto; padding:0 20px 20px; }
+/* Close stays in reach however far the list has scrolled on a short phone. */
+.bf-helphead { position:sticky; top:0; z-index:1; margin:0 -14px 8px; padding:14px 14px 10px; background:#33241a; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.bf-helphead .bf-btn { min-height:44px; min-width:88px; font-size:16px; }
+.bf-helptitle { margin:14px 0 0; color:#E6C04A; font:600 15px/1 "Cinzel","Georgia",serif; letter-spacing:1px; }
 .bf-helphead h2 { margin:0; color:#E6C04A; font:700 26px/1 "Cinzel","Georgia",serif; }
 .bf-helptext { color:#DABE8D; font:15px/1.45 "Alegreya Sans","Trebuchet MS",sans-serif; }
 .bf-helptext strong { color:#E6C04A; font-weight:normal; }
@@ -416,6 +470,13 @@ const HUD_CSS = `
 .bf-helpstate { color:#E6C04A; font:16px/1 "Alegreya Sans","Trebuchet MS",sans-serif; }
 .bf-place { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); padding:8px 10px; display:none; gap:10px; pointer-events:auto; }
 .bf-place.show { display:flex; }
+.bf-place .bf-btn { min-height:44px; font-size:16px; }
+.bf-qtybtn { box-sizing:border-box; width:44px; height:44px; padding:0; border:1px dashed #8A6414; border-radius:3px; background:#241809; color:#DABE8D; font:bold 17px/1 "Alegreya Sans","Trebuchet MS",sans-serif; cursor:pointer; pointer-events:auto; }
+.bf-qtybtn[aria-pressed="true"] { border-style:solid; border-color:#E6C04A; background:#E6C04A; color:#1A1208; text-shadow:none; }
+/* Touch: no letter keys to show, and every top-bar control a full thumb wide. */
+.bf-coarse .bf-cmdkey { display:none; }
+.bf-coarse .bf-top .bf-btn, .bf-coarse .bf-idle { box-sizing:border-box; min-width:44px; height:34px; justify-content:center; }
+.bf-coarse .bf-card .bf-btn, .bf-coarse .bf-toast .bf-btn { min-height:44px; }
 /* Control groups live in Pause: useful on demand without permanently covering the battlefield. */
 .bf-chips { display:flex; justify-content:center; gap:6px; margin-top:8px; pointer-events:auto; }
 .bf-chips.hide { display:none; }
@@ -440,6 +501,15 @@ const HUD_CSS = `
 @media (max-width: 480px) {
   .bf-mini > canvas { width:112px !important; height:112px !important; image-rendering:auto; }
   .bf-rightcluster { right:4px; bottom:4px; }
+  /* Pop-ups span the screen above whichever is taller, the minimap column or
+     the open command card, so they never cover a button. */
+  .bf-toasts { bottom:max(174px, calc(var(--bf-cluster-height, 0px) + 12px)); max-width:calc(100% - 12px); }
+  .bf-place { left:4px; right:4px; bottom:172px; transform:none; justify-content:center; flex-wrap:wrap; }
+}
+/* A landscape phone is about 390px tall: 168px of minimap was 43% of it. */
+@media (max-height:480px) {
+  .bf-mini > canvas { width:120px !important; height:120px !important; image-rendering:auto; }
+  .bf-toasts { bottom:72px; max-width:300px; }
 }
 @media (max-width:600px) {
   .bf-pause { padding:8px; }
@@ -526,9 +596,24 @@ export class Hud {
   private toastLabel!: HTMLSpanElement;
   private toastUndoBtn!: HTMLButtonElement;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private infoToast!: HTMLDivElement;
+  private infoTimer: ReturnType<typeof setTimeout> | null = null;
+  private coach!: HTMLDivElement;
+  private coachText!: HTMLSpanElement;
+  private coachTimer: ReturnType<typeof setTimeout> | null = null;
   private toastUndoFn: (() => void) | null = null;
   private pauseOverlay!: HTMLDivElement;
   private helpOverlay!: HTMLDivElement;
+  private helpCloseBtn!: HTMLButtonElement;
+  /** Help paused the match itself, so closing Help is what resumes it. */
+  private helpPaused = false;
+  private exitBtn!: HTMLButtonElement;
+  private exitWarning!: HTMLDivElement;
+  private leaveHint!: HTMLDivElement;
+  private exitFailed = false;
+  private saveWarning!: HTMLDivElement;
+  /** Touch stand-in for Shift-click: each train tap queues five. */
+  private queueFive = false;
   private placeBar!: HTMLDivElement;
   private placeConfirm!: HTMLButtonElement;
   private placeLabel!: HTMLSpanElement;
@@ -619,6 +704,8 @@ export class Hud {
   destroy(): void {
     hideGameTooltip();
     if (this.toastTimer) clearTimeout(this.toastTimer);
+    if (this.infoTimer) clearTimeout(this.infoTimer);
+    if (this.coachTimer) clearTimeout(this.coachTimer);
     this.stopSettingsListener?.();
     window.removeEventListener('keydown', this.hotkeyListener);
     window.removeEventListener('resize', this.viewportListener);
@@ -628,6 +715,7 @@ export class Hud {
     this.rightClusterObserver = null;
     this.root.style.removeProperty(HUD_TOP_BAR_BOTTOM_VAR);
     this.root.style.removeProperty(HUD_RIGHT_CLUSTER_TOP_VAR);
+    this.root.style.removeProperty(HUD_RIGHT_CLUSTER_LEFT_VAR);
     this.el.remove();
   }
 
@@ -689,11 +777,12 @@ export class Hud {
   }
 
   private publishRightClusterExtent(): void {
-    const top = measuredRightClusterTopPx(
-      this.rightCluster.getBoundingClientRect(),
-      this.root.getBoundingClientRect(),
-    );
+    const cluster = this.rightCluster.getBoundingClientRect();
+    const root = this.root.getBoundingClientRect();
+    const top = measuredRightClusterTopPx(cluster, root);
+    this.root.style.setProperty(HUD_RIGHT_CLUSTER_LEFT_VAR, `${Math.floor(cluster.left - root.left)}px`);
     this.root.style.setProperty(HUD_RIGHT_CLUSTER_TOP_VAR, `${top}px`);
+    this.root.style.setProperty('--bf-cluster-height', `${this.rightCluster.offsetHeight}px`);
   }
 
   /**
@@ -821,13 +910,68 @@ export class Hud {
     this.updatePlacementBar();
   }
 
+  /**
+   * An order that can be taken back, or (with no `onUndo`) plain information.
+   * They are separate toasts: research finishing must not take away the Undo
+   * for an order given a second earlier.
+   */
   showUndoToast(label: string, onUndo: (() => void) | null): void {
+    if (!onUndo) {
+      this.infoToast.textContent = label;
+      this.infoToast.classList.add('show');
+      if (this.infoTimer) clearTimeout(this.infoTimer);
+      this.infoTimer = setTimeout(() => this.infoToast.classList.remove('show'), infoToastMs(label));
+      return;
+    }
     this.toastLabel.textContent = label;
     this.toastUndoFn = onUndo;
-    this.toastUndoBtn.style.display = onUndo ? '' : 'none';
     this.toast.classList.add('show');
     if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.toast.classList.remove('show'), 2000);
+    this.toastTimer = setTimeout(() => this.toast.classList.remove('show'), UNDO_TOAST_MS);
+  }
+
+  /** A one-time tip. `badge` glows while the tip is up, when the tip is about it. */
+  showCoachTip(text: string, badge: IdleCategory | null = null): void {
+    this.hideCoachTip();
+    this.coachText.textContent = text;
+    this.coach.classList.add('show');
+    if (badge) this.idleBtns.get(badge)?.btn.classList.add('hint');
+    this.coachTimer = setTimeout(() => this.hideCoachTip(), COACH_TIP_MS);
+  }
+
+  get coachTipOpen(): boolean {
+    return this.coach.classList.contains('show');
+  }
+
+  private hideCoachTip(): void {
+    if (this.coachTimer) clearTimeout(this.coachTimer);
+    this.coachTimer = null;
+    this.coach.classList.remove('show');
+    for (const { btn } of this.idleBtns.values()) btn.classList.remove('hint');
+  }
+
+  get helpOpen(): boolean {
+    return this.helpOverlay.classList.contains('show');
+  }
+
+  private openHelp(): void {
+    hideGameTooltip();
+    this.helpOverlay.classList.add('show');
+    this.helpOverlay.scrollTop = 0;
+    this.helpBtn.setAttribute('aria-expanded', 'true');
+    this.helpPaused = !this.matchFinished && !this.host.isPaused();
+    if (this.helpPaused) this.host.togglePause();
+    this.helpCloseBtn.focus();
+  }
+
+  closeHelp(): void {
+    if (!this.helpOpen) return;
+    this.helpOverlay.classList.remove('show');
+    this.helpBtn.setAttribute('aria-expanded', 'false');
+    if (this.helpPaused) this.host.resumeGame();
+    this.helpPaused = false;
+    this.helpBtn.focus();
+    hideGameTooltip(); // returning focus must not pop the button's own tip
   }
 
   // ------------------------------------------------------------------ builders
@@ -859,30 +1003,34 @@ export class Hud {
     bar.appendChild(pop);
 
     // Idle-unit cycle badges (GDD: the touch answer to AoE2's `.` hotkey)
-    this.addIdleButton(bar, 'villager', 'icon/villager', 'Idle villagers — tap to cycle');
-    this.addIdleButton(bar, 'military', 'icon/militia', 'Idle military — tap to cycle');
+    this.addIdleButton(bar, 'villager', 'icon/villager', isCoarsePointer()
+      ? 'Idle villagers\nTap: go to the next one' : 'Idle villagers\nClick or press . to go to the next one');
+    this.addIdleButton(bar, 'military', 'icon/militia', isCoarsePointer()
+      ? 'Idle soldiers\nTap: go to the next one\nHold: select your whole army'
+      : 'Idle soldiers\nClick: go to the next one\nHold: select your whole army');
+
+    const end = document.createElement('div');
+    end.className = 'bf-topend';
+    bar.appendChild(end);
 
     this.ageSpan = document.createElement('span');
     this.ageSpan.className = 'bf-age';
-    bar.appendChild(this.ageSpan);
+    end.appendChild(this.ageSpan);
 
     this.timeSpan = document.createElement('span');
     this.timeSpan.className = 'bf-time bf-num';
     this.timeSpan.textContent = '0:00';
     setGameTooltip(this.timeSpan, 'Elapsed game time');
-    bar.appendChild(this.timeSpan);
+    end.appendChild(this.timeSpan);
 
     this.helpBtn = document.createElement('button');
     this.helpBtn.className = 'bf-btn bf-helpbtn';
     this.helpBtn.textContent = '?';
     this.helpBtn.setAttribute('aria-expanded', 'false');
-    setGameTooltip(this.helpBtn, 'Help and tooltip settings');
-    this.helpBtn.addEventListener('click', () => {
-      hideGameTooltip();
-      this.helpOverlay.classList.add('show');
-      this.helpBtn.setAttribute('aria-expanded', 'true');
-    });
-    bar.appendChild(this.helpBtn);
+    setGameTooltip(this.helpBtn, 'Help and controls');
+    this.helpBtn.setAttribute('aria-haspopup', 'dialog');
+    this.helpBtn.addEventListener('click', () => this.openHelp());
+    end.appendChild(this.helpBtn);
 
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.className = 'bf-btn';
@@ -893,20 +1041,50 @@ export class Hud {
       activatePauseControl(this.host, this.matchFinished);
       if (!this.matchFinished) this.syncPauseUi();
     });
-    bar.appendChild(this.pauseBtn);
+    end.appendChild(this.pauseBtn);
     this.stage.appendChild(bar);
   }
 
   private addIdleButton(bar: HTMLElement, cat: IdleCategory, icon: string, title: string): void {
     const btn = document.createElement('button');
     btn.className = 'bf-idle';
-    setGameTooltip(btn, title);
+    setGameTooltip(btn, title, { ownHold: cat === 'military' });
     btn.appendChild(this.host.assets.getIconCanvas(icon));
     const count = document.createElement('span');
     count.className = 'bf-idlecount';
     count.textContent = '0';
     btn.appendChild(count);
-    btn.addEventListener('click', () => this.host.cycleIdle(cat));
+    let held = false;
+    if (cat === 'military') {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const cancel = (): void => {
+        if (timer) clearTimeout(timer);
+        timer = null;
+      };
+      btn.addEventListener('pointerdown', () => {
+        held = false;
+        cancel();
+        timer = setTimeout(() => {
+          timer = null;
+          held = true;
+          hideGameTooltip();
+          this.host.selectAllMilitary();
+        }, TOUCH_TIP_HOLD_MS);
+      });
+      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(type, cancel);
+    }
+    btn.addEventListener('click', () => {
+      if (held) {
+        held = false; // this click is only the end of the hold
+        return;
+      }
+      if (this.host.getIdleCounts()[cat] === 0) {
+        this.showUndoToast('No idle soldiers. Hold to select your whole army', null);
+        return;
+      }
+      this.hideCoachTip();
+      this.host.cycleIdle(cat);
+    });
     bar.appendChild(btn);
     this.idleBtns.set(cat, { btn, count });
   }
@@ -945,7 +1123,9 @@ export class Hud {
       const n = counts[cat];
       const text = String(n);
       if (ui.count.textContent !== text) ui.count.textContent = text;
-      ui.btn.disabled = n === 0;
+      ui.btn.classList.toggle('none', n === 0);
+      // The soldier badge also selects the whole army, busy or not.
+      ui.btn.disabled = n === 0 && (cat !== 'military' || this.host.getSoldierCount() === 0);
     }
   }
 
@@ -1015,8 +1195,24 @@ export class Hud {
   }
 
   private buildToast(): void {
+    const stack = document.createElement('div');
+    stack.className = 'bf-toasts';
+    this.coach = document.createElement('div');
+    this.coach.className = 'bf-coach';
+    this.coach.setAttribute('role', 'status');
+    this.coachText = document.createElement('span');
+    const gotIt = document.createElement('button');
+    gotIt.type = 'button';
+    gotIt.textContent = '✕';
+    gotIt.setAttribute('aria-label', 'Dismiss tip');
+    gotIt.addEventListener('click', () => this.hideCoachTip());
+    this.coach.append(this.coachText, gotIt);
+    this.infoToast = document.createElement('div');
+    this.infoToast.className = 'bf-panel bf-toast bf-num';
+    this.infoToast.setAttribute('role', 'status');
     this.toast = document.createElement('div');
-    this.toast.className = 'bf-panel bf-toast';
+    this.toast.className = 'bf-panel bf-toast undo';
+    this.toast.setAttribute('role', 'status');
     this.toastLabel = document.createElement('span');
     this.toastLabel.className = 'bf-num'; // toasts carry counts ("Selected all … (12)")
     this.toast.appendChild(this.toastLabel);
@@ -1029,7 +1225,8 @@ export class Hud {
       this.toast.classList.remove('show');
     });
     this.toast.appendChild(this.toastUndoBtn);
-    this.stage.appendChild(this.toast);
+    stack.append(this.coach, this.infoToast, this.toast);
+    this.stage.appendChild(stack);
   }
 
   private buildPauseOverlay(): void {
@@ -1115,7 +1312,10 @@ export class Hud {
     this.saveState = document.createElement('div');
     this.saveState.className = 'bf-pausestate bf-pausesaveline';
     this.saveState.setAttribute('aria-live', 'polite');
-    saveSection.append(saveTitle, saveHint, this.saveState);
+    this.saveWarning = document.createElement('div');
+    this.saveWarning.className = 'bf-savewarn';
+    this.saveWarning.setAttribute('role', 'alert');
+    saveSection.append(saveTitle, saveHint, this.saveState, this.saveWarning);
     gamePanel.appendChild(saveSection);
 
     this.pauseGroups = document.createElement('div');
@@ -1130,7 +1330,13 @@ export class Hud {
     this.groupStatus.className = 'bf-pausestate';
     this.groupStatus.setAttribute('aria-live', 'polite');
     this.pauseGroups.append(groupTitle, groupHint, this.groupStatus);
-    controlsPanel.appendChild(this.pauseGroups);
+    const howTo = document.createElement('div');
+    howTo.className = 'bf-pausesection';
+    const howToTitle = document.createElement('div');
+    howToTitle.className = 'bf-pausetitle';
+    howToTitle.textContent = 'HOW TO CONTROL';
+    howTo.append(howToTitle, renderControlsList(isCoarsePointer()));
+    controlsPanel.append(howTo, this.pauseGroups);
 
     const leaveSection = document.createElement('div');
     leaveSection.className = 'bf-pausesection bf-pauseleave';
@@ -1139,13 +1345,27 @@ export class Hud {
     leaveTitle.textContent = 'LEAVE MATCH';
     const leaveHint = document.createElement('div');
     leaveHint.className = 'bf-pausehint';
-    leaveHint.textContent = 'Resigning ends this match. A second tap confirms so a stray touch cannot forfeit the game.';
+    this.leaveHint = leaveHint;
+    this.exitWarning = document.createElement('div');
+    this.exitWarning.className = 'bf-savewarn';
+    this.exitWarning.setAttribute('role', 'alert');
+    this.exitBtn = document.createElement('button');
+    this.exitBtn.className = 'bf-btn';
+    this.exitBtn.addEventListener('click', () => {
+      if (this.exitFailed) {
+        this.host.exitWithoutSaving();
+        return;
+      }
+      if (this.host.saveAndExit()) return;
+      this.exitFailed = true;
+      this.exitWarning.textContent = 'This device could not store the match, so leaving now loses everything that is not already saved. Free up storage and try again, or keep playing.';
+      this.exitBtn.textContent = 'Leave without saving';
+      this.exitBtn.classList.add('danger');
+    });
     // Resign (GDD: a human can resign at any time) — two taps to confirm,
     // because a mis-tap here forfeits the whole match.
     this.resignBtn = document.createElement('button');
-    this.resignBtn.className = 'bf-btn';
-    this.resignBtn.style.cssText = 'font-size:16px;color:#DABE8D;';
-    this.resignBtn.textContent = 'Resign';
+    this.resignBtn.className = 'bf-btn quiet';
     this.resignBtn.addEventListener('click', () => {
       switch (resignControlAction(this.matchFinished, this.resignArmed)) {
         case 'returnToTitle':
@@ -1154,8 +1374,8 @@ export class Hud {
           return;
         case 'arm':
           this.resignArmed = true;
-          this.resignBtn.textContent = 'Tap again to resign';
-          this.resignBtn.style.color = '#C05B4E';
+          this.resignBtn.textContent = isCoarsePointer() ? 'Tap again to resign' : 'Click again to resign';
+          this.resignBtn.classList.add('danger');
           return;
         case 'resign':
           this.resetResign();
@@ -1163,7 +1383,8 @@ export class Hud {
           return;
       }
     });
-    leaveSection.append(leaveTitle, leaveHint, this.resignBtn);
+    leaveSection.append(leaveTitle, leaveHint, this.exitWarning, this.exitBtn, this.resignBtn);
+    this.resetResign();
     gamePanel.appendChild(leaveSection);
 
     box.append(head, tabs, this.pausePanelScroller);
@@ -1171,6 +1392,7 @@ export class Hud {
     this.pauseOverlay.addEventListener('click', (e) => {
       if (e.target === this.pauseOverlay) this.resumeGame();
     });
+    trapFocus(this.pauseOverlay);
     this.el.appendChild(this.pauseOverlay);
     this.selectPauseTab('game', false);
   }
@@ -1189,13 +1411,18 @@ export class Hud {
   }
 
   private syncPauseUi(): void {
-    const paused = this.host.isPaused();
+    // Something else resumed the match (a closed Help is the usual way).
+    if (this.helpPaused && !this.host.isPaused()) this.helpPaused = false;
+    const paused = this.host.isPaused() && !this.helpPaused;
     syncPausePresentation(
       { button: this.pauseBtn, overlay: this.pauseOverlay },
       this.matchFinished,
+      this.host.isPaused(),
       paused,
     );
     if (paused) {
+      const problem = this.host.getSaveProblem() ?? '';
+      if (this.saveWarning.textContent !== problem) this.saveWarning.textContent = problem;
       // Pausing saves, so the stamp is refreshed while the overlay is open.
       const savedAt = this.host.getLastSaveTime();
       if (savedAt !== this.saveShown) {
@@ -1205,6 +1432,7 @@ export class Hud {
     }
     if (paused && !this.pauseWasOpen) {
       this.selectPauseTab('game', false);
+      this.resetResign();
       this.pauseResumeBtn.focus();
     } else if (!paused && this.pauseWasOpen) {
       this.pauseBtn.focus();
@@ -1222,7 +1450,7 @@ export class Hud {
     this.helpOverlay.className = 'bf-help';
     this.helpOverlay.setAttribute('role', 'dialog');
     this.helpOverlay.setAttribute('aria-modal', 'true');
-    this.helpOverlay.setAttribute('aria-label', 'Help and tooltip settings');
+    this.helpOverlay.setAttribute('aria-label', 'Help and controls');
     const box = document.createElement('div');
     box.className = 'bf-panel bf-helpbox';
     const head = document.createElement('div');
@@ -1232,16 +1460,22 @@ export class Hud {
     const close = document.createElement('button');
     close.className = 'bf-btn';
     close.textContent = 'Close';
-    const closeHelp = (): void => {
-      this.helpOverlay.classList.remove('show');
-      this.helpBtn.setAttribute('aria-expanded', 'false');
-    };
-    close.addEventListener('click', closeHelp);
+    this.helpCloseBtn = close;
+    close.addEventListener('click', () => this.closeHelp());
     head.append(h, close);
 
     const intro = document.createElement('div');
     intro.className = 'bf-helptext';
-    intro.innerHTML = '<strong>Hover or focus any command icon</strong> to learn its cost and purpose. Extended tips add exact upgrade effects, unit roles, and combat counters.';
+    const introText = tooltipIntro(isCoarsePointer());
+    const lead = document.createElement('strong');
+    lead.textContent = introText.lead;
+    intro.append(lead, introText.rest);
+    const title = (text: string): HTMLElement => {
+      const t = document.createElement('h3');
+      t.className = 'bf-helptitle';
+      t.textContent = text;
+      return t;
+    };
 
     const toggle = document.createElement('button');
     toggle.className = 'bf-btn bf-helptoggle';
@@ -1268,11 +1502,16 @@ export class Hud {
     examples.className = 'bf-helptext';
     examples.innerHTML = '<strong>Examples</strong><br>Wheelbarrow makes villagers move faster and carry more.<br>Spearmen counter cavalry; archers and skirmishers counter spearmen.';
 
-    box.append(head, intro, toggle, examples);
+    box.append(
+      head, title('HOW TO CONTROL'), renderControlsList(isCoarsePointer()),
+      title('BUTTON TIPS'), intro, toggle, examples,
+    );
+    intro.style.marginTop = '8px';
     this.helpOverlay.appendChild(box);
     this.helpOverlay.addEventListener('click', (e) => {
-      if (e.target === this.helpOverlay) closeHelp();
+      if (e.target === this.helpOverlay) this.closeHelp();
     });
+    trapFocus(this.helpOverlay);
     this.el.appendChild(this.helpOverlay);
   }
 
@@ -1281,9 +1520,7 @@ export class Hud {
       if (this.helpOverlay.classList.contains('show')) {
         if (event.key === 'Escape') {
           event.preventDefault();
-          this.helpOverlay.classList.remove('show');
-          this.helpBtn.setAttribute('aria-expanded', 'false');
-          this.helpBtn.focus();
+          this.closeHelp();
         }
         // Help is modal: keep camera/pause/command listeners behind it dormant.
         event.stopImmediatePropagation();
@@ -1304,10 +1541,19 @@ export class Hud {
     window.addEventListener('keydown', this.hotkeyListener);
   }
 
+  /** Back to the resting state of the Leave section (nothing armed or failed). */
   private resetResign(): void {
     this.resignArmed = false;
-    this.resignBtn.textContent = this.matchFinished ? 'Return to Title' : 'Resign';
-    this.resignBtn.style.color = '#DABE8D';
+    this.exitFailed = false;
+    this.exitWarning.textContent = '';
+    this.exitBtn.hidden = this.matchFinished;
+    this.exitBtn.textContent = 'Save & exit';
+    this.exitBtn.classList.remove('danger');
+    this.resignBtn.textContent = this.matchFinished ? 'Leave match' : 'Resign';
+    this.resignBtn.classList.remove('danger');
+    this.leaveHint.textContent = this.matchFinished
+      ? 'This match is over.'
+      : 'Save & exit keeps this match, and Continue on the title screen brings it back. Resigning ends it as a defeat.';
   }
 
   /**
@@ -1370,7 +1616,7 @@ export class Hud {
       if (chip.count.textContent !== text) chip.count.textContent = text;
       setGameTooltip(chip.btn, n > 0
         ? `Control group ${i + 1} (${n}) — tap to select and resume, hold to overwrite`
-        : `Control group ${i + 1} — hold to assign the current selection`);
+        : `Control group ${i + 1} — hold to assign the current selection`, { ownHold: true });
     });
   }
 
@@ -1812,11 +2058,12 @@ export class Hud {
 
     // ---- train buttons (housed renders as a non-blocking badge — queueing
     // while housed is AoE2-correct, the sim stalls the item at the front)
+    const touch = isCoarsePointer();
     const trainBtns = trainMenuButtons(view, b.defId);
     if (trainBtns.length > 0) this.addCardSection('Train units');
     for (const tb of trainBtns) {
       const baseTip = `${tb.name}\n${costText(tb.cost ?? {})} • ${tb.timeSeconds}s${tb.badge ? `\n${tb.badge.note}` : ''}`
-        + '\nShift-click: queue 5';
+        + (touch ? '' : '\nShift-click: queue 5');
       this.addButton(
         tb.icon,
         extendedTooltip(baseTip, unitExtendedTip(gameData.units[tb.id]), getSettings().extendedTooltips),
@@ -1826,9 +2073,11 @@ export class Hud {
         tb.badge?.glyph,
         undefined,
         5,
+        touch && this.queueFive ? 5 : 1,
       );
       shown = true;
     }
+    if (touch && trainBtns.length > 0) this.addQueueFiveToggle();
 
     // ---- research buttons (blacksmith/university/monastery/castle uniques
     // and unit-line upgrades at their production building)
@@ -2124,6 +2373,7 @@ export class Hud {
     badge?: string,
     direction?: 'in' | 'out',
     shiftRepeat = 1,
+    tapRepeat = 1,
   ): void {
     const btn = document.createElement('button');
     let lastPointerType: string | null = null;
@@ -2152,20 +2402,22 @@ export class Hud {
       btn.appendChild(key);
     }
     const fullTip = enabled ? tooltip : `${tooltip}\n(${disabledReason ?? 'not enough resources'})`;
-    const displayedTip = hotkey ? `[${hotkey.toUpperCase()}] ${fullTip}` : fullTip;
+    const displayedTip = hotkey && !isCoarsePointer() ? `[${hotkey.toUpperCase()}] ${fullTip}` : fullTip;
     setGameTooltip(btn, displayedTip);
     btn.addEventListener('pointerdown', (event) => {
       lastPointerType = event.pointerType;
     });
     btn.addEventListener('click', (event) => {
       if (enabled) {
-        const repeats = commandRepeatCount(event.shiftKey, shiftRepeat);
+        const armedBefore = this.host.getArmedVerb();
+        const repeats = Math.max(tapRepeat, commandRepeatCount(event.shiftKey, shiftRepeat));
         for (let i = 0; i < repeats; i++) onClick();
 
-        // Touch has no persistent hover. Arming Rally/Garrison also rebuilds
-        // the command card, which used to erase the pointer tooltip instantly.
-        // Wait for that rebuild, then explain the action beside the fresh card.
-        if (lastPointerType !== null && lastPointerType !== 'mouse') {
+        // A tap that just did its job needs no explaining, but an armed verb is
+        // waiting for a second tap and has to say so. Arming also rebuilds the
+        // card, so wait for that and explain beside the fresh one.
+        const armedNow = this.host.getArmedVerb();
+        if (lastPointerType === 'touch' && armedNow !== null && armedNow !== armedBefore) {
           requestAnimationFrame(() => requestAnimationFrame(() => {
             if (!this.card.classList.contains('show')) return;
             this.showTip(displayedTip, btn.isConnected ? btn : this.card);
@@ -2174,6 +2426,20 @@ export class Hud {
       }
       else this.showTip(displayedTip, btn);
       lastPointerType = null;
+    });
+    this.cardGrid.appendChild(btn);
+  }
+
+  /** ×1 / ×5 switch beside the train buttons: the touch answer to Shift-click. */
+  private addQueueFiveToggle(): void {
+    const btn = document.createElement('button');
+    btn.className = 'bf-qtybtn';
+    btn.textContent = this.queueFive ? '×5' : '×1';
+    btn.setAttribute('aria-pressed', String(this.queueFive));
+    setGameTooltip(btn, 'Queue five at a time\nWhile this is ×5, each tap on a unit queues five');
+    btn.addEventListener('click', () => {
+      this.queueFive = !this.queueFive;
+      this.lastCardKey = '';
     });
     this.cardGrid.appendChild(btn);
   }
@@ -2221,7 +2487,7 @@ export class Hud {
       key.textContent = hotkey.toUpperCase();
       btn.appendChild(key);
     }
-    setGameTooltip(btn, `${hotkey ? `[${hotkey.toUpperCase()}] ` : ''}${names[formation]}\nArrange the selected troops now and keep this layout for their next move`);
+    setGameTooltip(btn, `${hotkey && !isCoarsePointer() ? `[${hotkey.toUpperCase()}] ` : ''}${names[formation]}\nArrange the selected troops now and keep this layout for their next move`);
     btn.addEventListener('click', () => this.host.setFormation(formation));
     this.cardGrid.appendChild(btn);
   }
@@ -2235,7 +2501,7 @@ export class Hud {
   }
 
   private showTip(text: string, anchor: HTMLElement = this.card): void {
-    showGameTooltip(text, anchor);
+    showGameTooltip(text, anchor, isCoarsePointer() ? TOUCH_TIP_MS : undefined);
   }
 
   private updatePlacementBar(): void {

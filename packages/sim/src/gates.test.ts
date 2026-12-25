@@ -95,8 +95,9 @@ describe('friendly-only gates', () => {
   it('preserves owner-specific in-flight gate searches across save and resume', () => {
     const size = 140;
     const entities: ScenarioStart['entities'] = [];
+    // The gate sits far off the straight line, so the search outlasts the tick that began it.
     for (let y = 0; y < size; y++) {
-      entities.push(y === 70
+      entities.push(y === 2
         ? { defId: 'gate', player: 1, tileX: 70, tileY: y }
         : { defId: 'stoneWall', player: 1, tileX: 70, tileY: y });
     }
@@ -110,7 +111,7 @@ describe('friendly-only gates', () => {
     expect((original.state as SimState).pathSearches.length).toBeGreaterThan(0);
 
     const resumed = createGameFromSnapshot(original.serialize());
-    for (let tick = 0; tick < 2_000; tick++) {
+    for (let tick = 0; tick < 2_600; tick++) {
       original.advance([]);
       resumed.advance([]);
       if (tick % 100 === 0) expect(resumed.hash()).toBe(original.hash());

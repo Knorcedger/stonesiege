@@ -3,20 +3,30 @@
 // (`terr/<hi>_<lo>/<edge>/<variant>`). Only dirty chunks rebake; offscreen chunks
 // are LRU-evicted to bound GPU memory.
 //
-// Two presentation-only rules run on top of the sim terrain (the sim map, the
+// Three presentation-only rules run on top of the sim terrain (the sim map, the
 // minimap and pathing never see them): a road is drawn as a ribbon lying on the
 // ground around it, picked per run direction and joint so the track threads and
-// meanders from tile to tile, and a shallows band carrying a route across a
-// channel draws as `ford` — a stony bed under the water — so a player following a
-// road to a river can see where it is crossable.
+// meanders from tile to tile; borders between ordinary grounds wander (`wornGround`);
+// and a shallows band carrying a route across a channel draws as `ford` — a stony
+// bed under the water — so a player following a road to a river can see where it
+// is crossable.
 
-import { Container, RenderTexture, Sprite, type Renderer } from 'pixi.js';
+import { Container, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js';
 import type { GameMap } from '@bf/sim/types';
 import { HALF_H, HALF_W } from './camera';
 import type { GameAssets } from './assets';
+import { createGroundTint, detailAt, paintDetail, surfaceVariant, tileHash, wornGround } from './groundDetail';
+import { WaterLayer } from './water';
 
 export const CHUNK_TILES = 16;
-const MAX_BAKED_CHUNKS = 30;
+/** Bake resolution: HD ground keeps its detail at close zoom. */
+const CHUNK_RESOLUTION = 2;
+/** Ground kept in graphics memory. Chunks in view are always kept, whatever they cost. */
+export const MAX_BAKED_BYTES = 96 * 1024 * 1024;
+/** Chunks baked per frame once the first view is up, so a fast pan never stalls a frame. */
+export const BAKES_PER_FRAME = 2;
+/** World px around the view baked ahead of the camera, so panning finds ground ready. */
+const PREFETCH_MARGIN = 256;
 
 /**
  * Terrain priority (high bleeds over low) — ART_BIBLE §3.2 order, extended with
@@ -57,14 +67,6 @@ const ROAD_BEND_VARIANTS = 2;
 
 /** Variants of the half-tile fill wedge (`terr/road-fill/<edge>/<v>`). */
 const ROAD_FILL_VARIANTS = 2;
-
-/** Stable per-tile hash — the same tile always weathers (or does not) the same way. */
-function tileHash(x: number, y: number, salt: number): number {
-  let h = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(salt + 1, 83492791)) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 0x27d4eb2d) >>> 0;
-  return (h ^ (h >>> 15)) >>> 0;
-}
 
 /** How far a ford may reach through shallows before it stops being a crossing. */
 const FORD_REACH = 32;
@@ -277,6 +279,8 @@ function chunkKey(cx: number, cy: number): number {
 
 export class TerrainLayer {
   readonly container = new Container();
+  /** Baked chunks; the ground tint always composites over all of them. */
+  private chunkLayer = new Container();
   private chunks = new Map<number, Chunk>();
   private dirty = new Set<number>();
   private frame = 0;
@@ -284,15 +288,25 @@ export class TerrainLayer {
   private chunksX: number;
   private chunksY: number;
   private fords: Set<number>;
+  private water: WaterLayer | null;
+  /** The map as drawn; see `wornGround`. */
+  private map: GameMap;
 
   constructor(
     private renderer: Renderer,
     private assets: GameAssets,
-    private map: GameMap,
+    map: GameMap,
   ) {
+    this.map = wornGround(map);
+    map = this.map;
     this.chunksX = Math.ceil(map.width / CHUNK_TILES);
     this.chunksY = Math.ceil(map.height / CHUNK_TILES);
     this.fords = fordTiles(map);
+    this.container.addChild(this.chunkLayer);
+    const tint = createGroundTint(map);
+    if (tint) this.container.addChild(tint);
+    this.water = WaterLayer.create(renderer, map);
+    if (this.water) this.container.addChild(this.water.mesh);
   }
 
   /** Mark a tile's chunk (and boundary neighbors) for rebake. */
@@ -317,43 +331,80 @@ export class TerrainLayer {
     }
   }
 
-  /** Ensure chunks intersecting the world-view rect exist/are fresh; cull + evict others. */
-  update(view: { x0: number; y0: number; x1: number; y1: number }): void {
+  /**
+   * Keep the ground in view baked and fresh. The first view bakes at once; after
+   * that a few chunks bake per frame, nearest the middle of the view first, and
+   * spare frames bake just beyond its edge.
+   */
+  update(view: { x0: number; y0: number; x1: number; y1: number }, seconds = 0): void {
     this.frame++;
+    this.water?.update(seconds);
+    const wanted: { cx: number; cy: number; visible: boolean; distance: number }[] = [];
+    const midX = (view.x0 + view.x1) / 2;
+    const midY = (view.y0 + view.y1) / 2;
     for (let cy = 0; cy < this.chunksY; cy++) {
       for (let cx = 0; cx < this.chunksX; cx++) {
         const b = this.chunkBounds(cx, cy);
-        const visible = b.x1 >= view.x0 && b.x0 <= view.x1 && b.y1 >= view.y0 && b.y0 <= view.y1;
+        const within = (margin: number): boolean =>
+          b.x1 >= view.x0 - margin && b.x0 <= view.x1 + margin
+          && b.y1 >= view.y0 - margin && b.y0 <= view.y1 + margin;
+        const visible = within(0);
         const key = chunkKey(cx, cy);
-        let chunk = this.chunks.get(key);
-        if (visible) {
-          if (!chunk) {
-            chunk = this.createChunk(cx, cy);
-            this.chunks.set(key, chunk);
-            this.bakeChunk(chunk);
-          } else if (this.dirty.has(key)) {
-            this.bakeChunk(chunk);
-          }
-          this.dirty.delete(key);
-          chunk.sprite.visible = true;
-          chunk.lastUsed = this.frame;
-        } else if (chunk) {
-          chunk.sprite.visible = false;
-        }
+        const chunk = this.chunks.get(key);
+        if (chunk) chunk.sprite.visible = visible;
+        if (!visible && !within(PREFETCH_MARGIN)) continue;
+        if (chunk) chunk.lastUsed = this.frame;
+        if (chunk && !this.dirty.has(key)) continue;
+        wanted.push({
+          cx, cy, visible,
+          distance: Math.hypot((b.x0 + b.x1) / 2 - midX, ((b.y0 + b.y1) / 2 - midY) * 2),
+        });
       }
     }
-    // LRU eviction
-    if (this.chunks.size > MAX_BAKED_CHUNKS) {
-      const sorted = [...this.chunks.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-      while (this.chunks.size > MAX_BAKED_CHUNKS) {
-        const [key, chunk] = sorted.shift()!;
-        if (chunk.lastUsed === this.frame) break; // everything left is visible
-        this.container.removeChild(chunk.sprite);
-        chunk.sprite.destroy();
-        chunk.rt.destroy(true);
-        this.chunks.delete(key);
+    wanted.sort((a, b) => Number(b.visible) - Number(a.visible) || a.distance - b.distance);
+
+    const firstView = this.chunks.size === 0;
+    let bakes = 0;
+    for (const { cx, cy, visible } of wanted) {
+      if (bakes >= BAKES_PER_FRAME && !(firstView && visible)) break;
+      const key = chunkKey(cx, cy);
+      let chunk = this.chunks.get(key);
+      if (!chunk) {
+        const fits = this.makeRoom(this.chunkBytes(cx, cy));
+        if (!visible && !fits) break;
+        chunk = this.createChunk(cx, cy);
+        chunk.sprite.visible = visible;
+        this.chunks.set(key, chunk);
       }
+      this.bakeChunk(chunk);
+      this.dirty.delete(key);
+      bakes++;
     }
+    this.makeRoom(0);
+  }
+
+  private chunkBytes(cx: number, cy: number): number {
+    const b = this.chunkBounds(cx, cy);
+    return Math.ceil(b.x1 - b.x0) * Math.ceil(b.y1 - b.y0) * CHUNK_RESOLUTION ** 2 * 4;
+  }
+
+  /** Drop the longest-unseen chunks until `bytes` more would fit; false when they cannot. */
+  private makeRoom(bytes: number): boolean {
+    let used = bytes;
+    for (const chunk of this.chunks.values()) used += this.chunkBytes(chunk.cx, chunk.cy);
+    if (used <= MAX_BAKED_BYTES) return true;
+    const stale = [...this.chunks.entries()]
+      .filter(([, chunk]) => chunk.lastUsed !== this.frame)
+      .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    for (const [key, chunk] of stale) {
+      used -= this.chunkBytes(chunk.cx, chunk.cy);
+      this.chunkLayer.removeChild(chunk.sprite);
+      chunk.sprite.destroy();
+      chunk.rt.destroy(true);
+      this.chunks.delete(key);
+      if (used <= MAX_BAKED_BYTES) return true;
+    }
+    return false;
   }
 
   destroy(): void {
@@ -362,7 +413,8 @@ export class TerrainLayer {
       chunk.rt.destroy(true);
     }
     this.chunks.clear();
-    this.container.destroy({ children: true });
+    this.water?.destroy();
+    this.container.destroy({ children: true, texture: true, textureSource: true });
   }
 
   private chunkBounds(cx: number, cy: number): { x0: number; y0: number; x1: number; y1: number } {
@@ -385,12 +437,12 @@ export class TerrainLayer {
     const rt = RenderTexture.create({
       width: Math.ceil(b.x1 - b.x0),
       height: Math.ceil(b.y1 - b.y0),
-      resolution: 2,
+      resolution: CHUNK_RESOLUTION,
     });
     rt.source.scaleMode = 'linear';
     const sprite = new Sprite(rt);
     sprite.position.set(b.x0, b.y0);
-    this.container.addChild(sprite);
+    this.chunkLayer.addChild(sprite);
     return { cx, cy, rt, sprite, lastUsed: this.frame };
   }
 
@@ -415,7 +467,7 @@ export class TerrainLayer {
     const ground = roadGroundId(this.map, x, y);
     if (ground === null) return null;
     const variants = this.variantCount(ground);
-    const variant = variants > 0 ? ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % variants : 0;
+    const variant = surfaceVariant(x, y, variants);
     return this.assets.resolveFrame(`terr/${ground}/${variant}`);
   }
 
@@ -438,7 +490,7 @@ export class TerrainLayer {
       family = 'road';
     }
     const variants = this.variantCount(family);
-    const variant = variants > 0 ? ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % variants : 0;
+    const variant = surfaceVariant(x, y, variants);
     return this.assets.resolveFrame(`terr/${family}/${variant}`);
   }
 
@@ -483,9 +535,29 @@ export class TerrainLayer {
     return n;
   }
 
+  /** Edge transitions: higher-priority neighbours bleed a fringe into this tile. */
+  private paintFringes(into: Container, tx: number, ty: number, terr: string, lx: number, ly: number): void {
+    const myTerr = this.transitionTerrainAt(tx, ty) ?? terr;
+    const myPrio = TERRAIN_PRIORITY[myTerr] ?? 1;
+    for (const [dx, dy, edge] of TILE_EDGES) {
+      const nTerr = this.transitionTerrainAt(tx + dx, ty + dy);
+      if (!nTerr || nTerr === myTerr) continue;
+      if ((TERRAIN_PRIORITY[nTerr] ?? 1) <= myPrio) continue;
+      const trans = this.transitionFrame(nTerr, myTerr, edge, tx, ty);
+      if (!trans) continue;
+      const tspr = new Sprite(trans.texture);
+      tspr.anchor.set(trans.anchorX, trans.anchorY);
+      tspr.scale.set(trans.renderScale);
+      tspr.position.set(lx, ly);
+      into.addChild(tspr);
+    }
+  }
+
   private bakeChunk(chunk: Chunk): void {
     const b = this.chunkBounds(chunk.cx, chunk.cy);
     const temp = new Container();
+    // Collected into one Graphics and added last, so no later tile paints over it.
+    const detail = new Graphics();
     const x0t = chunk.cx * CHUNK_TILES;
     const y0t = chunk.cy * CHUNK_TILES;
     const x1t = Math.min(this.map.width, x0t + CHUNK_TILES);
@@ -506,7 +578,8 @@ export class TerrainLayer {
         // Where the road is wider than one tile, the half facing each road
         // neighbour is filled in, so the lanes merge into one band and only the
         // band's outer edge keeps the ribbon's frayed silhouette.
-        if (terr.startsWith('road')) {
+        const isRoad = terr.startsWith('road');
+        if (isRoad) {
           const ground = this.groundFrame(tx, ty);
           if (ground) {
             const gspr = new Sprite(ground.texture);
@@ -515,6 +588,8 @@ export class TerrainLayer {
             gspr.position.set(lx, ly);
             temp.addChild(gspr);
           }
+          // The fringe belongs to that ground, so the track lies over it too.
+          this.paintFringes(temp, tx, ty, terr, lx, ly);
           // Fill the half of the tile facing each road neighbour ACROSS the road,
           // so a road wider than one tile is one band. Never along the run: those
           // two halves are the whole diamond, and filling them would put every
@@ -541,24 +616,14 @@ export class TerrainLayer {
         spr.position.set(lx, ly);
         temp.addChild(spr);
 
-        // Edge transitions: higher-priority neighbors bleed a fringe into this tile.
-        const myTerr = this.transitionTerrainAt(tx, ty) ?? terr;
-        const myPrio = TERRAIN_PRIORITY[myTerr] ?? 1;
-        for (const [dx, dy, edge] of TILE_EDGES) {
-          const nTerr = this.transitionTerrainAt(tx + dx, ty + dy);
-          if (!nTerr || nTerr === myTerr) continue;
-          if ((TERRAIN_PRIORITY[nTerr] ?? 1) <= myPrio) continue;
-          const trans = this.transitionFrame(nTerr, myTerr, edge, tx, ty);
-          if (!trans) continue;
-          const tspr = new Sprite(trans.texture);
-          tspr.anchor.set(trans.anchorX, trans.anchorY);
-          tspr.scale.set(trans.renderScale);
-          tspr.position.set(lx, ly);
-          temp.addChild(tspr);
-        }
+        if (!isRoad) this.paintFringes(temp, tx, ty, terr, lx, ly);
+
+        const kind = detailAt(this.map, tx, ty);
+        if (kind) paintDetail(detail, kind, tx, ty, lx, ly);
       }
     }
 
+    temp.addChild(detail);
     this.renderer.render({ container: temp, target: chunk.rt, clear: true });
     temp.destroy({ children: true, texture: false });
   }

@@ -131,6 +131,16 @@ describe('objective guidance derivation', () => {
     expect(hunt.goals[0]).toMatchObject({ label: 'Target', have: 0, need: 1, done: false });
   });
 
+  it('marks "at most" goals as countdowns of enemies', () => {
+    const guide = deriveObjectiveGuides(scenariosById['wallace-3']).find(({ id }) => id === 'obj-hold-camp')!;
+    const goal = guide.goals.find((candidate) => candidate.kind === 'entityCount')!;
+    if (goal.kind !== 'entityCount') throw new Error('expected a counted goal');
+    const ops = new GuidanceOps();
+    ops.counts.set(JSON.stringify(goal.source), 12);
+    expect(evaluateObjectiveGuide(guide, ops, new GuidanceRuntime()).goals)
+      .toEqual([{ label: 'Enemies left', have: 12, need: 0, done: false, countdown: true }]);
+  });
+
   it('counts timer progress from the completing trigger armed tick', () => {
     const defendScenario = Object.values(scenariosById).find((scenario) =>
       deriveObjectiveGuides(scenario).some((guide) => guide.goals.some((goal) => goal.kind === 'timer'))

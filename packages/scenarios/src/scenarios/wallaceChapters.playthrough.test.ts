@@ -231,9 +231,9 @@ function economyDriver(options: {
     ));
     const townCenter = context.entity('townCenter');
 
-    // Ring the bell back once a raid has passed. Villagers that sheltered from an
-    // attack stay inside until a player sends them out, so without this the whole
-    // economy — and this proof — hangs behind whichever raid caught them working.
+    // Ring the bell back once a raid has passed. Villagers who fled come out by
+    // themselves some seconds after the last enemy leaves; a player who sees the
+    // raid end sends them back to work at once, and so does this proof.
     const sheltered = villagers.some((candidate) => candidate.sheltering);
     const raiders = [...state.entities.values()].some((candidate) => (
       candidate.kind === 'unit' && candidate.player > 1 && alive(candidate)

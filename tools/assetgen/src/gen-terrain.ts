@@ -213,24 +213,22 @@ function dirtTile(r: Raster, rng: Rng, variant: number): void {
   }
 }
 
-function waterTile(r: Raster, rng: Rng, variant: number): void {
+/**
+ * Short level strokes scattered at random. Anything placed on fixed rows lines up
+ * from tile to tile and rules the whole river like writing paper.
+ */
+function ripples(r: Raster, rng: Rng, count: number, min: number, max: number, color: RGB): void {
+  for (let i = 0; i < count; i++) {
+    const [x0, y] = samplePoint(rng);
+    const len = rng.int(min, max);
+    for (let x = x0; x < x0 + len; x++) if (inTile(x, y)) r.set(x, y, color);
+  }
+}
+
+/** Still water only: the game draws moving ripples, glints and foam over it. */
+function waterTile(r: Raster, rng: Rng, _variant: number): void {
   baseDiamond(r, PALETTE.waterBase);
-  // 3 shimmer bands, dash 4 gap 6, x-offset shifts +2 per variant
-  for (const bandY of [8, 16, 24]) {
-    const off = (variant * 2 + bandY) % 10;
-    for (let x = 0; x < TILE_W; x++) {
-      if ((x + off) % 10 < 4 && inTile(x, bandY)) r.set(x, bandY, PALETTE.waterLight);
-    }
-  }
-  for (let i = 0; i < 10; i++) {
-    const [x, y] = samplePoint(rng);
-    if (y > TILE_H / 2) r.set(x, y, PALETTE.waterDeep);
-  }
-  const sparkles = rng.int(1, 2);
-  for (let i = 0; i < sparkles; i++) {
-    const [x, y] = samplePoint(rng);
-    r.set(x, y, PALETTE.highlight);
-  }
+  ripples(r, rng, 9, 2, 6, PALETTE.waterDeep);
 }
 
 function shallowsTile(r: Raster, rng: Rng, variant: number): void {
@@ -265,12 +263,7 @@ function shallowsTile(r: Raster, rng: Rng, variant: number): void {
     if (inTile(x + 1, y)) r.set(x + 1, y, PALETTE.stoneBase);
     if (inTile(x - 1, y)) r.set(x - 1, y, PALETTE.highlight);
   }
-  for (const bandY of [10, 22]) {
-    const off = (variant * 3 + bandY) % 9;
-    for (let x = 0; x < TILE_W; x++) {
-      if ((x + off) % 9 < 3 && inTile(x, bandY)) r.set(x, bandY, PALETTE.highlight);
-    }
-  }
+  ripples(r, rng, 4, 2, 4, PALETTE.highlight);
 }
 
 /**
@@ -314,12 +307,7 @@ function fordTile(r: Raster, rng: Rng, variant: number): void {
     if (inTile(x - 2, y)) r.set(x - 2, y, PALETTE.highlight);
   }
   // Current breaking over the shallow bed.
-  for (const bandY of [7, 15, 23]) {
-    const off = (variant * 4 + bandY) % 7;
-    for (let x = 0; x < TILE_W; x++) {
-      if ((x + off) % 7 < 2 && inTile(x, bandY)) r.set(x, bandY, PALETTE.highlight);
-    }
-  }
+  ripples(r, rng, 7, 2, 4, PALETTE.highlight);
 }
 
 /**
