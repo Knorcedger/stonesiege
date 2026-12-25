@@ -77,6 +77,12 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   /** Adaptive escalation: failed sieges raise the next wave's mass (eroded by the
    *  idle decay, so rams are never stranded behind an unreachable army count). */
   let armyNeedBoost = 0;
+  /**
+   * Extra soldiers for the next assault after the last one broke on the town itself.
+   * Two even bots used to trade 4-8 men at a time against garrisoned Town Centers for
+   * hours: each was beaten by the walls, so no enemy army ever justified a bigger wave.
+   */
+  let wallsBoost = 0;
   /** Tick the last wave ended (game start counts): the launch threshold DECAYS from
    *  here so a bot whose army oscillates just below attackArmy still attacks — armies
    *  parked at the staging point until the 90-minute cap were the repo's top stall. */
@@ -342,6 +348,8 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     // time — 12 + 2 rams bounce off a garrisoned TC forever, 20 + 4 rams do not
     if (waveTarget >= 0 && ctx.memory.get(waveTarget)?.kind === 'building') {
       armyNeedBoost = Math.min(ctx.tuning.attackArmy, armyNeedBoost + 4);
+      // walls and arrows did this, not a field army: remember it apart from the threat
+      if (ctx.tuning.counters >= 1) wallsBoost = Math.min(ctx.tuning.attackArmy, wallsBoost + 4);
     }
     waveActive = false;
     waveTarget = -1;
@@ -415,7 +423,7 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     const justifiedBoost = snap.rams.length > 0
       ? 0
       : Math.min(armyNeedBoost, Math.max(0, enemyCombat * 2 - t.attackArmy));
-    const armyNeed = Math.max(needFloor, baseArmyNeed + justifiedBoost - idleDecay);
+    const armyNeed = Math.max(needFloor, baseArmyNeed + Math.max(justifiedBoost, wallsBoost) - idleDecay);
     const mayLaunch = forced !== null || (!t.neverAttack
       && snap.tick >= waveCooldownUntil
       && (!t.counterattackOnly || snap.tick <= counterattackUntil)
@@ -456,7 +464,10 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     }
 
     const remembered = waveTarget >= 0 ? ctx.memory.get(waveTarget) : undefined;
-    if (waveTarget >= 0 && remembered === undefined) armyNeedBoost = 0; // target died — progress
+    if (waveTarget >= 0 && remembered === undefined) { // target died — progress
+      armyNeedBoost = 0;
+      wallsBoost = 0;
+    }
     // the clock only runs while the walls hold: every 5% knocked off restarts it
     if (remembered !== undefined && remembered.visibleNow
       && (siegeMark - remembered.hp) * 20 >= (gameData.buildings[remembered.defId]?.hp ?? Infinity)) {
@@ -508,8 +519,9 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
       current = undefined;
     }
     // REPELLED: the assault died under the walls and only recruits are left. Mass a new
-    // one instead of feeding it squad by squad — unless rams or sheer numbers carry on.
-    if (bounced && forced === null && snap.rams.length === 0 && !overwhelming
+    // one instead of feeding it squad by squad — unless rams at the walls or sheer numbers carry on.
+    const ramsAfield = snap.rams.some((e) => cheb(e.tileX, e.tileY, stage.x, stage.y) > STRAGGLER_LEASH);
+    if (bounced && forced === null && !ramsAfield && !overwhelming
       && remembered?.kind === 'building') {
       collapseWave(snap, cmds, stage);
       return true;
