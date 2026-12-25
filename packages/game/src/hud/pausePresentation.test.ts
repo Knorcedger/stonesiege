@@ -51,7 +51,7 @@ describe('pause presentation', () => {
   });
 
   it('says so plainly when nothing has been stored yet', () => {
-    expect(pauseSaveStatus(null)).toBe('No autosave stored on this device yet.');
+    expect(pauseSaveStatus(null)).toBe('Nothing autosaved since you opened this match.');
   });
 
   it('runs the pause action on click instead of only changing the icon', () => {
@@ -81,6 +81,15 @@ describe('pause presentation', () => {
     expect(buttonSetAttribute).toHaveBeenCalledWith('aria-pressed', 'true');
     expect(overlayToggle).toHaveBeenCalledWith('show', true);
     expect(overlaySetAttribute).toHaveBeenCalledWith('aria-hidden', 'false');
+  });
+
+  it('keeps the pause menu away while Help is what paused the match', () => {
+    const { view, overlayToggle, overlaySetAttribute } = target();
+    syncPausePresentation(view, false, true, false);
+
+    expect(view.button.textContent).toBe('▶');
+    expect(overlayToggle).toHaveBeenCalledWith('show', false);
+    expect(overlaySetAttribute).toHaveBeenCalledWith('aria-hidden', 'true');
   });
 
   it('restores the pause control when play resumes', () => {

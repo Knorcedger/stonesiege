@@ -4,15 +4,17 @@
 //    units selected moves them there; second tap in the double-tap window =
 //    select all of type on screen
 //  - two-finger drag ALWAYS pans; one-finger drag pans too (touch); pinch = zoom steps
-//  - long-press then drag = band select; long-press released in place with a
-//    selection = alternate command (arms attack-move for the next tap)
+//  - long-press (ring under the finger, light buzz) then drag = band select;
+//    long-press released in place with soldiers selected = arms attack-move
+//    for the next tap
 //  - tap with a selection = context command with slop + snap priority
-//    (enemy > resource/Gaia > own building > ground) and a ~2 s undo toast
+//    (enemy > resource/Gaia > own building > ground) and a ~5 s undo toast
 //  - two-finger tap = deselect (or cancels placement mode)
 //  - touch building placement: taps/drags move the ghost; confirm/cancel live in the HUD
 // Desktop equivalents: left click selects (empty ground clears), left drag
 // bands, right-click commands, wheel zoom, middle-drag pan, arrow keys pan,
-// Esc cancel, P pause. Desktop placement follows the mouse and commits on the
+// Esc cancel / resume, P pause, Shift adds to the selection, Ctrl+1-4 saves a
+// group and 1-4 selects it, `.` next idle villager, H Town Center. Desktop placement follows the mouse and commits on the
 // next valid left click. Hovering a selectable entity shows a pointer cursor.
 
 import type { Graphics } from 'pixi.js';
@@ -30,11 +32,94 @@ import {
   type Gesture, type GestureState, type PointerEvt,
 } from './gestures';
 import { getSettings } from './settings';
+import { extendSelection, isOwnSoldier, type IdleCategory } from './selectionTools';
+import { unitNameForCiv } from './hud/cardModel';
 
 const PICK_SLOP_PX = 16;
 const PINCH_STEP = 1.3;
 const KEY_PAN_SPEED = 0.65; // screen px per ms (settings cameraSpeed multiplies)
 const EDGE_PAN_PX = 24;
+
+/** Ring under the finger once a hold registers: big enough to show around a thumb. */
+const HOLD_RING_PX = 38;
+const HOLD_BUZZ_MS = 12;
+
+/** Wheel travel (px) that zooms one level, and what a further level costs in the same swipe. */
+const WHEEL_STEP_PX = 60;
+const WHEEL_REPEAT_PX = 400;
+const WHEEL_REPEAT_MS = 400;
+/** A pause this long between wheel events ends the swipe. */
+const WHEEL_GAP_MS = 150;
+
+export interface WheelZoomState { travel: number; lastAt: number; steppedAt: number | null }
+
+export function createWheelZoomState(): WheelZoomState {
+  return { travel: 0, lastAt: -Infinity, steppedAt: null };
+}
+
+/**
+ * Wheel events to zoom steps. A wheel notch is one event; a trackpad flick is
+ * dozens, trailing off for a second. There are only three zoom levels, so one
+ * swipe moves one level unless it is clearly long, and sideways scrolling
+ * (deltaY 0) does nothing. Pinches arrive as ctrl+wheel with tiny deltas.
+ */
+export function stepWheelZoom(
+  state: WheelZoomState,
+  ev: { deltaY: number; deltaMode?: number; ctrlKey?: boolean },
+  now: number,
+): -1 | 0 | 1 {
+  if (ev.deltaY === 0) return 0;
+  const unit = ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : ev.ctrlKey ? 8 : 1;
+  const delta = ev.deltaY * unit;
+  if (now - state.lastAt > WHEEL_GAP_MS || (state.travel !== 0 && Math.sign(delta) !== Math.sign(state.travel))) {
+    state.travel = 0;
+    state.steppedAt = null;
+  }
+  state.lastAt = now;
+  state.travel += delta;
+  const again = state.steppedAt !== null;
+  if (again && now - state.steppedAt! < WHEEL_REPEAT_MS) return 0;
+  if (Math.abs(state.travel) < (again ? WHEEL_REPEAT_PX : WHEEL_STEP_PX)) return 0;
+  state.travel = Math.sign(delta); // keep the direction, spend the travel
+  state.steppedAt = now;
+  return delta < 0 ? 1 : -1;
+}
+
+export type KeyIntent =
+  | { kind: 'pan'; key: string }
+  | { kind: 'shift' }
+  | { kind: 'escape' }
+  | { kind: 'pause' }
+  | { kind: 'zoom'; step: 1 | -1 }
+  | { kind: 'saveGroup'; index: number }
+  | { kind: 'selectGroup'; index: number }
+  | { kind: 'idleVillager' }
+  | { kind: 'townCenter' };
+
+/**
+ * What a key press asks for. Anything held with Ctrl, Cmd or Alt belongs to
+ * the browser (Cmd+W, Ctrl+S…), except Ctrl+1-4 which saves a control group.
+ */
+export function keyIntent(ev: {
+  key: string; code?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean;
+}): KeyIntent | null {
+  const digit = /^Digit([1-4])$/.exec(ev.code ?? '')?.[1] ?? /^[1-4]$/.exec(ev.key)?.[0];
+  if (ev.metaKey || ev.altKey) return null;
+  if (ev.ctrlKey) return digit ? { kind: 'saveGroup', index: Number(digit) - 1 } : null;
+  if (digit) return { kind: 'selectGroup', index: Number(digit) - 1 };
+  if (ev.key.startsWith('Arrow')) return { kind: 'pan', key: ev.key };
+  switch (ev.key.toLowerCase()) {
+    case 'w': case 'a': case 's': case 'd': return { kind: 'pan', key: ev.key.toLowerCase() };
+    case 'shift': return { kind: 'shift' };
+    case 'escape': return { kind: 'escape' };
+    case 'p': return { kind: 'pause' };
+    case '+': case '=': return { kind: 'zoom', step: 1 };
+    case '-': return { kind: 'zoom', step: -1 };
+    case '.': return { kind: 'idleVillager' };
+    case 'h': return { kind: 'townCenter' };
+    default: return null;
+  }
+}
 
 /** Classic RTS edge-scroll direction in Camera.panBy sign convention. */
 export function edgePanVector(
@@ -82,6 +167,13 @@ export interface InputHost {
   /** Current group arrangement selected in the command card. */
   getFormation(): Formation;
   togglePause(): void;
+  isPaused(): boolean;
+  resume(): void;
+  saveGroup(index: number): boolean;
+  selectGroup(index: number): void;
+  cycleIdle(cat: IdleCategory): void;
+  /** Select and center a completed own building; false when there is none. */
+  focusBuilding(defId: string): boolean;
   showToast(label: string): void;
 }
 
@@ -269,8 +361,11 @@ export class InputController {
   /** Per-frame: keyboard panning + time-based gesture transitions. */
   update(dtMs: number, now: number): void {
     let { x: dx, y: dy } = keyboardPanVector(this.keysDown);
-    dx = Math.max(-1, Math.min(1, dx + this.edgePan.x));
-    dy = Math.max(-1, Math.min(1, dy + this.edgePan.y));
+    if (getSettings().edgeScroll) {
+      dx = Math.max(-1, Math.min(1, dx + this.edgePan.x));
+      dy = Math.max(-1, Math.min(1, dy + this.edgePan.y));
+    }
+    if (this.host.isPaused()) dx = dy = 0; // the map holds still behind the pause menu
     if (dx !== 0 || dy !== 0) {
       const speed = KEY_PAN_SPEED * getSettings().cameraSpeed;
       this.host.camera.panBy(dx * speed * dtMs, dy * speed * dtMs);
@@ -295,6 +390,7 @@ export class InputController {
       };
     };
     const down = (ev: PointerEvent) => {
+      this.syncShift(ev);
       // capture can throw NotFoundError if the pointer is already gone
       // (released between event dispatch and handling, or synthetic events)
       try { el.setPointerCapture?.(ev.pointerId); } catch { /* non-fatal */ }
@@ -311,6 +407,7 @@ export class InputController {
       }
     };
     const up = (ev: PointerEvent) => {
+      this.syncShift(ev);
       this.feed(toEvt(ev, 'up'));
       if (ev.pointerType === 'mouse') {
         const rect = el.getBoundingClientRect();
@@ -323,8 +420,9 @@ export class InputController {
         el.style.cursor = 'default';
       }
     };
-    // Window-level tracking deliberately survives canvas pointerleave: pushing the
-    // cursor just outside any game edge should keep scrolling in that direction.
+    // Scrolling lasts while the pointer rests against an edge. Once it leaves the
+    // game (another window, the browser's tabs) the player is doing something else.
+    const stopEdge = (): void => { this.edgePan = { x: 0, y: 0 }; };
     const trackEdge = (ev: PointerEvent) => {
       if (ev.pointerType !== 'mouse') return;
       const rect = el.getBoundingClientRect();
@@ -333,8 +431,8 @@ export class InputController {
       // The DOM HUD sits over the Pixi canvas. Its controls are deliberately
       // pointer-active, so hovering a top-bar button near the viewport edge
       // must not be mistaken for pushing the pointer against the game edge.
-      if (insideCanvasBounds && ev.target !== el) {
-        this.edgePan = { x: 0, y: 0 };
+      if (!insideCanvasBounds || ev.target !== el) {
+        stopEdge();
         return;
       }
       this.edgePan = edgePanVector(
@@ -351,33 +449,18 @@ export class InputController {
     };
     const ctxmenu = (ev: Event) => ev.preventDefault();
     const wheel = (ev: WheelEvent) => {
-      const rect = el.getBoundingClientRect();
-      this.host.camera.zoomStep(ev.deltaY < 0 ? 1 : -1, ev.clientX - rect.left, ev.clientY - rect.top);
       ev.preventDefault();
+      const step = stepWheelZoom(this.wheelZoom, ev, performance.now());
+      if (step === 0) return;
+      const rect = el.getBoundingClientRect();
+      this.host.camera.zoomStep(step, ev.clientX - rect.left, ev.clientY - rect.top);
     };
     const keydown = (ev: KeyboardEvent) => {
       const target = ev.target;
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
         || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) return;
-      if (ev.key.startsWith('Arrow')) {
-        this.keysDown.add(ev.key);
-        ev.preventDefault();
-      } else if (['w', 'a', 's', 'd'].includes(ev.key.toLowerCase())) {
-        this.keysDown.add(ev.key.toLowerCase());
-        ev.preventDefault();
-      } else if (ev.key === 'Shift') {
-        this.keysDown.add(ev.key);
-      } else if (ev.key === 'Escape') {
-        if (this.host.isPlacing()) this.host.cancelPlacement();
-        else if (this.host.getArmedVerb() !== null) this.host.clearArmedVerb();
-        else this.host.deselect();
-      } else if (ev.key === 'p' || ev.key === 'P') {
-        this.host.togglePause();
-      } else if (ev.key === '+' || ev.key === '=') {
-        this.host.camera.zoomStep(1);
-      } else if (ev.key === '-') {
-        this.host.camera.zoomStep(-1);
-      }
+      const intent = keyIntent(ev);
+      if (intent) this.handleKey(intent, ev);
     };
     const keyup = (ev: KeyboardEvent) => {
       this.keysDown.delete(ev.key);
@@ -395,6 +478,7 @@ export class InputController {
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', keyup);
     window.addEventListener('pointermove', trackEdge);
+    document.documentElement.addEventListener('pointerleave', stopEdge);
     window.addEventListener('blur', blur);
     this.disposers.push(() => {
       el.removeEventListener('pointerdown', down);
@@ -407,14 +491,67 @@ export class InputController {
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       window.removeEventListener('pointermove', trackEdge);
+      document.documentElement.removeEventListener('pointerleave', stopEdge);
       window.removeEventListener('blur', blur);
     });
   }
 
   private pinchAccum = 1;
+  private wheelZoom = createWheelZoomState();
+  private holdRingShown = false;
 
   private feed(evt: PointerEvt): void {
     for (const g of stepGesture(this.gestures, evt)) this.onGesture(g);
+    // Release, a second finger and a cancelled touch all end the hold, and not
+    // all of them emit a gesture, so the ring follows the reducer's own phase.
+    if (this.holdRingShown && this.gestures.phase !== 'longpress') {
+      this.holdRingShown = false;
+      if (this.gestures.phase !== 'band') this.bandOverlay.clear();
+    }
+  }
+
+  private handleKey(intent: KeyIntent, ev: Pick<KeyboardEvent, 'preventDefault' | 'repeat'>): void {
+    const host = this.host;
+    if (intent.kind === 'shift') {
+      this.keysDown.add('Shift');
+      return;
+    }
+    if (intent.kind === 'pause') {
+      if (!ev.repeat) host.togglePause();
+      return;
+    }
+    if (host.isPaused()) {
+      if (intent.kind === 'escape') host.resume();
+      return; // everything else acts on a battlefield the menu is covering
+    }
+    switch (intent.kind) {
+      case 'pan':
+        this.keysDown.add(intent.key);
+        ev.preventDefault();
+        break;
+      case 'escape':
+        if (host.isPlacing()) host.cancelPlacement();
+        else if (host.getArmedVerb() !== null) host.clearArmedVerb();
+        else host.deselect();
+        break;
+      case 'zoom':
+        host.camera.zoomStep(intent.step);
+        break;
+      case 'saveGroup':
+        ev.preventDefault();
+        host.showToast(host.saveGroup(intent.index)
+          ? `Group ${intent.index + 1} saved` : 'Select units before saving a group');
+        break;
+      case 'selectGroup':
+        if (!ev.repeat) host.selectGroup(intent.index);
+        break;
+      case 'idleVillager':
+        host.cycleIdle('villager');
+        break;
+      case 'townCenter':
+        if (!host.focusBuilding('townCenter')) host.showToast('No completed Town Center');
+        break;
+    }
   }
 
   // ------------------------------------------------------------------ gestures
@@ -436,20 +573,36 @@ export class InputController {
         this.handleDoubleTap(g.x, g.y, g.ptype);
         break;
       case 'longPress':
-        break; // visual affordance only; band vs alt-menu resolves on drag/release
+        // Affordance only; band select vs attack-move resolves on drag/release.
+        if (this.host.isPlacing()) break;
+        this.drawHoldRing(g.x, g.y);
+        if (g.ptype === 'touch') navigator.vibrate?.(HOLD_BUZZ_MS);
+        break;
       case 'longPressRelease':
-        this.handleAltCommand();
+        if (this.host.isPlacing()) this.handleTap(g.x, g.y); // a slow tap still moves the ghost
+        else this.handleAltCommand();
         break;
       case 'bandStart':
+        if (this.host.isPlacing()) {
+          // A hold before the drag must not swap the builders for a box selection.
+          this.dragMode = 'ghost';
+          this.handleTap(g.x, g.y);
+          break;
+        }
         this.dragMode = 'band';
         this.bandStartScreen = { x: g.x0, y: g.y0 };
         this.drawBand(g.x0, g.y0, g.x, g.y);
         break;
       case 'bandMove':
+        if (this.dragMode === 'ghost') {
+          this.handleTap(g.x, g.y);
+          break;
+        }
         this.drawBand(g.x0, g.y0, g.x, g.y);
         break;
       case 'bandEnd':
-        this.finishBand(g.x0, g.y0, g.x, g.y);
+        if (this.dragMode !== 'ghost') this.finishBand(g.x0, g.y0, g.x, g.y);
+        this.dragMode = 'none';
         break;
       case 'dragStart': {
         if (this.host.isPlacing()) {
@@ -570,11 +723,41 @@ export class InputController {
       return;
     }
     const action = resolveDesktopPrimaryAction(picks, this.host.humanPlayer);
+    if (this.shiftHeld()) {
+      // Shift extends; a stray click on ground or an enemy must not lose the army.
+      if (action.type === 'select') {
+        this.host.setSelection(extendSelection(selected, [picks[0]], this.host.humanPlayer, true));
+      }
+      return;
+    }
     if (action.type === 'select' || action.type === 'inspect') {
       this.host.setSelection([action.id]);
     } else if (action.type === 'deselect') {
       this.host.deselect();
     }
+  }
+
+  /**
+   * The pointer event knows whether Shift is down even when its keydown went to
+   * another window, or its keyup did.
+   */
+  private syncShift(ev: PointerEvent): void {
+    if (ev.shiftKey) {
+      this.keysDown.add('Shift');
+    } else if (this.keysDown.delete('Shift')) {
+      this.host.releasePlacementModifier();
+    }
+  }
+
+  private shiftHeld(): boolean {
+    return this.keysDown?.has('Shift') ?? false;
+  }
+
+  /** Select a set, or add it to the current one while Shift is held. */
+  private selectMany(found: Entity[]): void {
+    this.host.setSelection(this.shiftHeld()
+      ? extendSelection(this.commandableSelection(), found, this.host.humanPlayer)
+      : found.map((e) => e.id));
   }
 
   private updateHoverCursor(sx: number, sy: number): void {
@@ -602,8 +785,9 @@ export class InputController {
         const all = this.host.world.buildingsOfTypeInRect(
           this.host.getState(), ownBld.defId, view.x0, view.y0, view.x1, view.y1, this.host.humanPlayer,
         );
-        this.host.setSelection(all.length > 0 ? all.map((e) => e.id) : [ownBld.id]);
-        this.host.showToast(`Selected all ${ownBld.defId} on screen (${Math.max(all.length, 1)})`);
+        this.selectMany(all.length > 0 ? all : [ownBld]);
+        const name = gameData.buildings[ownBld.defId]?.name ?? ownBld.defId;
+        this.host.showToast(`Selected every ${name} on screen (${Math.max(all.length, 1)})`);
         return;
       }
       if (ptype === 'mouse') this.handleDesktopPrimaryTap(sx, sy);
@@ -614,14 +798,15 @@ export class InputController {
     const all = this.host.world.unitsOfTypeInRect(
       this.host.getState(), own.defId, view.x0, view.y0, view.x1, view.y1, this.host.humanPlayer,
     );
-    this.host.setSelection(all.length > 0 ? all.map((e) => e.id) : [own.id]);
-    this.host.showToast(`Selected all ${own.defId} on screen (${all.length})`);
+    this.selectMany(all.length > 0 ? all : [own]);
+    const civ = this.host.getState().players[own.player]?.setup.civ ?? '';
+    this.host.showToast(`Selected every ${unitNameForCiv(own.defId, civ)} on screen (${Math.max(all.length, 1)})`);
   }
 
   /** Long-press released in place: alternate command — arm attack-move. */
   private handleAltCommand(): void {
-    const sel = this.commandableSelection().filter((e) => e.kind === 'unit');
-    if (sel.length === 0) return;
+    // Villagers only ever walk, so promising them an attack-move would be a lie.
+    if (!this.commandableSelection().some((e) => isOwnSoldier(e, this.host.humanPlayer))) return;
     this.host.setAttackMoveArmed(true);
     this.host.showToast('Attack-move armed — tap a target');
   }
@@ -644,7 +829,7 @@ export class InputController {
    * GDD intent inference: snap priority enemy unit > resource/Gaia > own
    * building > ground; villagers gather/build and military attack. Production
    * buildings set rally only after the Rally verb is armed. Every command gets
-   * the ~2 s undo toast.
+   * the undo toast.
    */
   private contextCommand(wx: number, wy: number, picks: Entity[], sel: Entity[]): void {
     const human = this.host.humanPlayer;
@@ -859,6 +1044,22 @@ export class InputController {
 
   // ------------------------------------------------------------------ band box
 
+  /** The hold registered: a ring around the finger with corner marks hinting at the box. */
+  private drawHoldRing(x: number, y: number): void {
+    this.holdRingShown = true;
+    const r = HOLD_RING_PX;
+    const arm = 9;
+    const g = this.bandOverlay;
+    g.clear();
+    g.circle(x, y, r).fill({ color: 0xe6c04a, alpha: 0.12 }).stroke({ width: 3, color: 0x1a1208, alpha: 0.55 });
+    g.circle(x, y, r).stroke({ width: 1.5, color: 0xffe98a });
+    const c = r + 8;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      g.moveTo(x + sx * c, y + sy * (c - arm)).lineTo(x + sx * c, y + sy * c).lineTo(x + sx * (c - arm), y + sy * c);
+    }
+    g.stroke({ width: 2, color: 0xf4eedd });
+  }
+
   private drawBand(x0: number, y0: number, x1: number, y1: number): void {
     this.bandOverlay.clear();
     this.bandOverlay
@@ -873,6 +1074,6 @@ export class InputController {
     const a = this.host.camera.screenToWorld(x0, y0);
     const b = this.host.camera.screenToWorld(x1, y1);
     const found = this.host.world.unitsInWorldRect(this.host.getState(), a.x, a.y, b.x, b.y, this.host.humanPlayer);
-    if (found.length > 0) this.host.setSelection(found.map((e) => e.id));
+    if (found.length > 0) this.selectMany(found);
   }
 }
