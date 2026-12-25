@@ -6,6 +6,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Farm fields fill the whole plot they occupy, and a freshly sown or exhausted field no longer looks
+  ripe.
 - A large army sets off together. On big maps the last soldiers of a sixty-strong formation used to
   stand still for more than three seconds after the order.
 - Crossbowmen, monks, archers and other troops no longer lose the top of their heads in some

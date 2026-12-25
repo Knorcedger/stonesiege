@@ -20,6 +20,7 @@ import { Raster } from '../assetgen/src/raster.ts';
 import { alphaBounds, type AlphaBounds } from './alpha-bounds.ts';
 import { dyeGarment, isBlueDye, removeGreenSpill, type Garment } from './cloth.ts';
 import { shouldMirrorDirectionSheetCell } from './direction-sheet-layout.ts';
+import { repaintField, type FieldState } from './farm.ts';
 import { sheetFigures } from './figures.ts';
 import { assetContentHash } from './manifestHash.ts';
 import { HD_DENSITY, MaterialLibrary, materializeFrame } from './materialize.ts';
@@ -70,6 +71,10 @@ interface CutoutSpec {
   teamColor?: 'blue';
   /** Clothing that carries the team ramp when the render has no blue heraldry. */
   garment?: Garment;
+  /** Vertical squash for ground-lying art drawn at a steeper angle than 2:1. */
+  flatten?: number;
+  /** Which state of the authored field this frame shows. */
+  field?: FieldState;
   /** Add authored-raster motion without falling back to the legacy pixel rig. */
   pose?: {
     kind: 'attack' | 'die' | 'stride' | 'gather' | 'gait';
@@ -396,13 +401,21 @@ const CUTOUT_SPECS: readonly CutoutSpec[] = [
     fitWidth: 0.98,
     fitHeight: 0.97,
   },
-  {
+  // A farm is 3x3 tiles of flat ground. The render was drawn at a steeper angle
+  // than the game's 2:1 tiles, so it is laid flat to reach all four corners.
+  ...([
+    ['obj/farm/0', 'sown'], ['obj/farm/1', 'sown'], ['obj/farm/2', 'ripe'],
+    ['obj/farm/3', 'ripe'], ['obj/farm/4', 'spent'],
+  ] as const).map(([frame, field]): CutoutSpec => ({
     source: 'art/hd/frames/buildings/farm-cutout-v2.png',
-    frames: ['obj/farm/0', 'obj/farm/1', 'obj/farm/2', 'obj/farm/3', 'obj/farm/4'],
+    frames: [frame],
     fitWidth: 0.98,
-    fitHeight: 0.88,
-    bottom: 0.86,
-  },
+    fitHeight: 1.2,
+    flatten: 0.83,
+    alphaThreshold: 64,
+    bottom: 0.99,
+    field,
+  })),
   {
     source: 'art/hd/frames/objects/tree-oak-cutout-v3.png',
     frames: ['obj/tree/0'],
@@ -1409,7 +1422,7 @@ function cutoutFrame(spec: CutoutSpec, name: string, base: FrameDef, sharedScale
   // until it touches the canvas bounds.
   const scale = sharedScale ?? fittedScale;
   const drawWidth = Math.max(1, Math.round(sourceWidth * scale));
-  const drawHeight = Math.max(1, Math.round(sourceHeight * scale));
+  const drawHeight = Math.max(1, Math.round(sourceHeight * scale * (spec.flatten ?? 1)));
   // Horizontal registration is always relative to the subject, never to the
   // source cell. The authored movement sheets are walk-ACROSS strips: the figure
   // translates from cell to cell, so registering on the cell center baked that
@@ -1462,6 +1475,10 @@ function cutoutFrame(spec: CutoutSpec, name: string, base: FrameDef, sharedScale
       a = Math.round(a * frameOpacity);
       if (a > 0) raster.set(dx + x, dy + y, [r, g, b], a);
     }
+  }
+  if (spec.field && spec.field !== 'ripe') {
+    const ground = { cx: width / 2, cy: bottom - drawWidth / 4, halfWidth: drawWidth / 2, halfHeight: drawWidth / 4 };
+    if (repaintField(raster, ground, spec.field) === 0) throw new Error(`${name} shows no crop to repaint`);
   }
   // Dyed before any pose transform, so cloth moves and falls with the body.
   if (garment && dyeGarment(raster, garment, authoredVillager && /\/(die|decay)\//.test(name)) === 0) {
