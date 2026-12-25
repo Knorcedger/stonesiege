@@ -1445,7 +1445,7 @@ async function bootGame(
     const worldView = camera.getWorldView();
     terrain.update(worldView);
     world.update(st, alpha, st.tick + alpha, worldView);
-    fx.update(st, st.tick + alpha);
+    fx.update(st, st.tick + alpha, worldView);
     if (placement) refreshGhost();
     hud.update();
     refreshObjectiveProgress(st.tick);

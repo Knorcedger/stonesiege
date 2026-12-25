@@ -229,8 +229,9 @@ export function castShadowTransform(scaleY: number): { skewX: number; scaleY: nu
 export const SHADOW_TEXTURE_SIZE = 64;
 let roundShadow: Texture | null = null;
 let plotShadow: Texture | null = null;
+let softDot: Texture | null = null;
 
-function shadowTexture(coverage: (u: number, v: number) => number): Texture {
+function shadowTexture(coverage: (u: number, v: number) => number, grey = 0): Texture {
   if (typeof document === 'undefined') return Texture.EMPTY;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SHADOW_TEXTURE_SIZE;
@@ -241,7 +242,9 @@ function shadowTexture(coverage: (u: number, v: number) => number): Texture {
   for (let y = 0; y < SHADOW_TEXTURE_SIZE; y++) {
     for (let x = 0; x < SHADOW_TEXTURE_SIZE; x++) {
       const a = coverage((x + 0.5 - half) / half, (y + 0.5 - half) / half);
-      image.data[(y * SHADOW_TEXTURE_SIZE + x) * 4 + 3] = Math.round(255 * smooth(Math.min(1, Math.max(0, a))));
+      const at = (y * SHADOW_TEXTURE_SIZE + x) * 4;
+      image.data[at] = image.data[at + 1] = image.data[at + 2] = grey;
+      image.data[at + 3] = Math.round(255 * smooth(Math.min(1, Math.max(0, a))));
     }
   }
   ctx.putImageData(image, 0, 0);
@@ -253,6 +256,11 @@ function shadowTexture(coverage: (u: number, v: number) => number): Texture {
 /** Shared soft disc for units, animals and resources. */
 export function roundShadowTexture(): Texture {
   return (roundShadow ??= shadowTexture((u, v) => 1 - Math.hypot(u, v)));
+}
+
+/** The same disc in white, so particles can be tinted any colour. */
+export function softDotTexture(): Texture {
+  return (softDot ??= shadowTexture((u, v) => 1 - Math.hypot(u, v), 255));
 }
 
 /** Shared soft diamond for building plots: solid inside, feathered at the rim. */

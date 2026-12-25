@@ -16,6 +16,9 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   direction: its planted foot travelled with the unit instead of against it, and the rear-facing
   cycle read its foot heights from the front-facing table.
 
+- Fighting, falling buildings, corpses and work under the fog of war can no longer be seen or heard,
+  so hidden enemies do not give themselves away.
+
 ### Changed
 
 - The battlefield no longer looks like one repeated tile. Ground variants are scattered properly
@@ -24,6 +27,13 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - Units, animals, trees, resources and buildings now cast soft shadows, so they stand on the ground
   instead of floating over it.
 - The edge of the fog of war is a soft curve instead of a staircase of tiles.
+- You can tell whose everything is. Buildings fly their owner's banner and stand on a kerb in the
+  owner's colour, stone walls carry shields, and every soldier stands on a disc of that colour.
+  Buildings you remember under the fog keep their colours too.
+- Blows land. Infantry and cavalry lunge into their target with a visible cut, siege engines kick
+  back when they shoot, arrows and stones are larger with a trail and a shadow on the ground, and
+  taking a hit warms a building's colours instead of painting it solid red.
+- Damaged buildings smoke, then burn, and collapse in a cloud of dust.
 
 ### Added
 

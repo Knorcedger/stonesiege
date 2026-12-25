@@ -19,7 +19,7 @@
 // player-issued destination markers (orders into unexplored terrain must still
 // give immediate feedback without revealing the terrain below).
 
-import { Container, Graphics, Sprite } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, Sprite } from 'pixi.js';
 import {
   FP, GAIA, TICKS_PER_SECOND,
   type Entity, type EntityId, type GameState, type PlayerId, type SimEvent,
@@ -32,10 +32,16 @@ import {
 import { GAIA_NEUTRAL_COLOR } from './recolor';
 import { HALF_H, HALF_W, tileToWorld } from './camera';
 import { tileVisibility } from './fog';
+import { FLAME_EVERY_TICKS, SMOKE_EVERY_TICKS, damageLevel, fireSpots } from './combatLook';
+import { Particles } from './particles';
 import { projectileKindFor, type ProjectileKind } from './projectiles';
 
 interface Projectile {
   gfx: Graphics;
+  /** Ground shadow: without it a lobbed stone has no readable height. */
+  shadow: Graphics;
+  /** Flight line on the ground plane, fixed-point map coordinates. */
+  fx0: number; fy0: number; fx1: number; fy1: number;
   x0: number; y0: number; x1: number; y1: number;
   startTick: number;
   flightTicks: number;
@@ -70,6 +76,8 @@ interface TargetPing {
 
 interface Corpse {
   sprite: Sprite;
+  tileX: number;
+  tileY: number;
   defId: string;
   colorIdx: number | undefined;
   facing: number;
@@ -87,10 +95,17 @@ interface DeferredDeath {
   player: PlayerId;
   colorIdx: number | undefined;
   facing: number;
-  wx: number;
-  wy: number;
+  x: number;
+  y: number;
   isBuilding: boolean;
 }
+
+interface WorldView { x0: number; y0: number; x1: number; y1: number }
+
+/** Enough for a burning castle and the fight around it, never enough to cost a frame. */
+const PARTICLE_BUDGET = 180;
+/** Effects this far (world px) outside the view are not worth a particle. */
+const PARTICLE_MARGIN = 80;
 
 const DIE_TICKS = (frames: number): number =>
   Math.max(1, Math.round((frames / ANIM_FPS.die) * TICKS_PER_SECOND));
@@ -118,10 +133,32 @@ export class FxLayer {
   private corpses: Corpse[] = [];
   private deferred = new Map<EntityId, DeferredDeath>();
   private beamGfx = new Graphics();
+  private particles = new Particles(PARTICLE_BUDGET);
+  private lastDamageTick = -1;
+  private view: WorldView | undefined;
 
   constructor(private assets: GameAssets, private humanPlayer: PlayerId) {
     this.ground.sortableChildren = true;
+    // Conversion beams and particles share the layer above the troops.
+    this.beamGfx.addChild(this.particles.container);
     this.air.addChild(this.beamGfx);
+  }
+
+  /** Effects obey the fog: only what happens on a tile in sight right now is drawn. */
+  private inSight(state: GameState, x: number, y: number): boolean {
+    const vis = state.players[this.humanPlayer]?.visibility ?? null;
+    return tileVisibility(vis, state.map, Math.floor(x / FP), Math.floor(y / FP)) === 2;
+  }
+
+  private onScreen(wx: number, wy: number): boolean {
+    const v = this.view;
+    return !v || (wx >= v.x0 - PARTICLE_MARGIN && wx <= v.x1 + PARTICLE_MARGIN
+      && wy >= v.y0 - PARTICLE_MARGIN && wy <= v.y1 + PARTICLE_MARGIN * 2);
+  }
+
+  private burst(wx: number, wy: number, tick: number, count: number, spread: number, scale = 1): void {
+    if (!this.onScreen(wx, wy)) return;
+    for (let i = 0; i < count; i++) this.particles.spawn('dust', wx, wy, tick, spread, scale);
   }
 
   destroy(): void {
@@ -138,9 +175,24 @@ export class FxLayer {
           break;
         case 'attackImpact': {
           const target = state.entities.get(ev.targetId);
-          if (target) {
+          if (target && this.inSight(state, target.x, target.y)) {
             const p = tileToWorld(target.x / FP, target.y / FP);
-            this.spawnFlash(p.x, p.y - (target.kind === 'unit' ? 10 : 6), tick, ev.melee ? 0xf4eedd : 0xffd76a, 5);
+            const attacker = state.entities.get(ev.attackerId);
+            if (ev.melee && attacker && target.kind === 'building') {
+              // Strike the wall where the attacker stands, not the middle of the hall.
+              const a = tileToWorld(attacker.x / FP, attacker.y / FP);
+              const length = Math.hypot(p.x - a.x, p.y - a.y) || 1;
+              const hx = a.x + ((p.x - a.x) / length) * 14;
+              const hy = a.y + ((p.y - a.y) / length) * 14 - 8;
+              const heavy = gameData.units[attacker.defId]?.classes.includes('siege') ?? false;
+              this.spawnFlash(hx, hy, tick, 0xf4eedd, heavy ? 9 : 5);
+              this.burst(hx, hy, tick, heavy ? 6 : 2, heavy ? 14 : 6, heavy ? 1.1 : 0.6);
+            } else if (ev.melee && attacker) {
+              const a = tileToWorld(attacker.x / FP, attacker.y / FP);
+              this.spawnSlash(a.x, a.y - 11, p.x, p.y - 11, tick);
+            } else {
+              this.spawnFlash(p.x, p.y - (target.kind === 'unit' ? 10 : 6), tick, 0xffd76a, 5);
+            }
           }
           break;
         }
@@ -149,7 +201,7 @@ export class FxLayer {
           break;
         case 'conversionComplete': {
           const target = state.entities.get(ev.targetId);
-          if (target) {
+          if (target && this.inSight(state, target.x, target.y)) {
             const p = tileToWorld(target.x / FP, target.y / FP);
             this.spawnFlash(p.x, p.y - 12, tick, 0xe6c04a, 10);
           }
@@ -208,14 +260,40 @@ export class FxLayer {
   }
 
   /** Per-frame. tickFloat = state.tick + alpha. */
-  update(state: GameState, tickFloat: number): void {
+  update(state: GameState, tickFloat: number, view?: WorldView): void {
+    this.view = view;
     this.flushDeferred(state, tickFloat);
-    this.updateProjectiles(tickFloat);
+    this.updateProjectiles(state, tickFloat);
     this.updateFlashes(tickFloat);
     this.updateMoveMarkers(tickFloat);
     this.updateTargetPings(state, tickFloat);
-    this.updateCorpses(tickFloat);
+    this.updateCorpses(state, tickFloat);
+    this.emitDamage(state, Math.floor(tickFloat));
+    this.particles.update(tickFloat);
     this.drawConversionBeams(state, tickFloat);
+  }
+
+  // ---------------------------------------------------------------- damaged buildings
+
+  /** Smoke and fire on hurt buildings; runs once per sim tick, so pausing holds it. */
+  private emitDamage(state: GameState, tick: number): void {
+    if (tick === this.lastDamageTick) return;
+    this.lastDamageTick = tick;
+    for (const e of state.entities.values()) {
+      if (e.kind !== 'building') continue;
+      const level = damageLevel(e.hp, e.maxHp, e.buildProgress ?? 1000, e.defId);
+      if (level === 'sound') continue;
+      const phase = tick + e.id * 5;
+      const smokes = phase % SMOKE_EVERY_TICKS === 0;
+      const flames = level === 'burning' && phase % FLAME_EVERY_TICKS === 0;
+      if (!smokes && !flames) continue;
+      const p = tileToWorld(e.x / FP, e.y / FP);
+      if (!this.onScreen(p.x, p.y) || !this.inSight(state, e.x, e.y)) continue;
+      for (const spot of fireSpots(e.id, gameData.buildings[e.defId]?.size ?? 1)) {
+        if (smokes) this.particles.spawn('smoke', p.x + spot.x, p.y + spot.y - 6, tick, 6);
+        if (flames) this.particles.spawn('flame', p.x + spot.x, p.y + spot.y, tick, 15);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- projectiles
@@ -228,8 +306,14 @@ export class FxLayer {
     const a = tileToWorld(ev.x0 / FP, ev.y0 / FP);
     const b = tileToWorld(ev.x1 / FP, ev.y1 / FP);
     const kind = projectileKindFor(state.entities.get(ev.fromId)?.defId ?? '');
-    const gfx = new Graphics();
-    drawProjectileShape(gfx, kind);
+    const gfx = new Graphics(projectileContext(kind));
+    const shadow = new Graphics(projectileContext('shadow'));
+    shadow.scale.set(kind === 'stone' ? 1.5 : 1);
+    shadow.zIndex = 1e6; // over corpses; `ground` itself lies under every live entity
+    // Hidden until the first frame has checked the fog.
+    gfx.visible = shadow.visible = false;
+    this.ground.addChild(shadow);
+    if (kind === 'stone' && this.inSight(state, ev.x0, ev.y0)) this.burst(a.x, a.y - 2, tick, 4, 16, 0.8);
     // launch/impact heights: shots leave a body/roof and strike a body, not feet
     const y0 = a.y - 14;
     const y1 = b.y - 8;
@@ -237,53 +321,64 @@ export class FxLayer {
     const peak = ev.arc === 'high' ? Math.max(18, dist * 0.28) : dist * 0.07;
     this.air.addChild(gfx);
     this.projectiles.push({
-      gfx, x0: a.x, y0, x1: b.x, y1,
+      gfx, shadow, fx0: ev.x0, fy0: ev.y0, fx1: ev.x1, fy1: ev.y1, x0: a.x, y0, x1: b.x, y1,
       startTick: tick, flightTicks: Math.max(1, ev.flightTicks),
       peak, kind, hit: ev.hit, landedTick: null,
     });
   }
 
-  private updateProjectiles(tickFloat: number): void {
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-      const t = (tickFloat - p.startTick) / p.flightTicks;
-      if (t >= 1) {
-        if (p.landedTick === null) {
-          p.landedTick = tickFloat;
-          if (p.kind === 'stone') {
-            // stones burst on landing (hit or ground scatter)
-            this.spawnFlash(p.x1, p.y1, tickFloat, 0xb0a890, 8);
-            p.gfx.destroy();
-            this.projectiles.splice(i, 1);
-            continue;
-          }
-          if (p.hit) {
-            // arrows/bolts that hit vanish into the target
-            p.gfx.destroy();
-            this.projectiles.splice(i, 1);
-            continue;
-          }
-          // misses stick in the ground briefly
-          p.gfx.position.set(p.x1, p.y1);
-        }
-        const linger = (tickFloat - p.landedTick) / ARROW_LINGER_TICKS;
-        if (linger >= 1) {
-          p.gfx.destroy();
-          this.projectiles.splice(i, 1);
-        } else {
-          p.gfx.alpha = 1 - linger;
-        }
-        continue;
+  private updateProjectiles(state: GameState, tickFloat: number): void {
+    let kept = 0;
+    for (const p of this.projectiles) {
+      if (this.advanceProjectile(state, p, tickFloat)) this.projectiles[kept++] = p;
+      else {
+        p.gfx.destroy();
+        p.shadow.destroy();
       }
-      const tt = Math.max(0, t);
-      const x = p.x0 + (p.x1 - p.x0) * tt;
-      const y = p.y0 + (p.y1 - p.y0) * tt - Math.sin(Math.PI * tt) * p.peak;
-      p.gfx.position.set(x, y);
-      // orient along the flight tangent (includes the arc slope)
-      const dx = p.x1 - p.x0;
-      const dy = (p.y1 - p.y0) - Math.PI * Math.cos(Math.PI * tt) * p.peak;
-      if (p.kind !== 'stone') p.gfx.rotation = Math.atan2(dy, dx);
     }
+    this.projectiles.length = kept;
+  }
+
+  /** False once the shot has nothing left to draw. */
+  private advanceProjectile(state: GameState, p: Projectile, tickFloat: number): boolean {
+    const t = (tickFloat - p.startTick) / p.flightTicks;
+    if (t >= 1) {
+      if (p.landedTick === null) {
+        p.landedTick = tickFloat;
+        const seen = this.inSight(state, p.fx1, p.fy1);
+        if (p.kind === 'stone') {
+          // stones burst on landing (hit or ground scatter)
+          if (seen) {
+            this.spawnFlash(p.x1, p.y1, tickFloat, 0xb0a890, 11);
+            this.burst(p.x1, p.y1 + 6, tickFloat, 9, 22, 1.2);
+          }
+          return false;
+        }
+        if (p.hit) return false; // arrows/bolts that hit vanish into the target
+        // misses stick in the ground briefly
+        p.gfx.position.set(p.x1, p.y1);
+        p.shadow.visible = false;
+      }
+      const linger = (tickFloat - p.landedTick) / ARROW_LINGER_TICKS;
+      p.gfx.visible = this.inSight(state, p.fx1, p.fy1);
+      p.gfx.alpha = 1 - linger;
+      return linger < 1;
+    }
+    const tt = Math.max(0, t);
+    const mapX = p.fx0 + (p.fx1 - p.fx0) * tt;
+    const mapY = p.fy0 + (p.fy1 - p.fy0) * tt;
+    p.gfx.visible = p.shadow.visible = this.inSight(state, mapX, mapY);
+    p.gfx.position.set(
+      p.x0 + (p.x1 - p.x0) * tt,
+      p.y0 + (p.y1 - p.y0) * tt - Math.sin(Math.PI * tt) * p.peak,
+    );
+    const ground = tileToWorld(mapX / FP, mapY / FP);
+    p.shadow.position.set(ground.x, ground.y);
+    // orient along the flight tangent (includes the arc slope)
+    const dx = p.x1 - p.x0;
+    const dy = (p.y1 - p.y0) - Math.PI * Math.cos(Math.PI * tt) * p.peak;
+    p.gfx.rotation = Math.atan2(dy, dx);
+    return true;
   }
 
   // ---------------------------------------------------------------- flashes
@@ -300,6 +395,17 @@ export class FxLayer {
     gfx.position.set(wx, wy);
     this.air.addChild(gfx);
     this.flashes.push({ gfx, startTick: tick, ticks: 7, color });
+  }
+
+  /** Bright arc swept across the victim, on the side the blow came from. */
+  private spawnSlash(ax: number, ay: number, bx: number, by: number, tick: number): void {
+    const gfx = new Graphics();
+    gfx.moveTo(1, -10).quadraticCurveTo(12, 0, 1, 10).quadraticCurveTo(7, 0, 1, -10)
+      .fill({ color: 0xfff6dc, alpha: 0.95 });
+    gfx.position.set(bx + (ax - bx) * 0.4, by + (ay - by) * 0.4);
+    gfx.rotation = Math.atan2(by - ay, bx - ax);
+    this.air.addChild(gfx);
+    this.flashes.push({ gfx, startTick: tick, ticks: 6, color: 0xfff6dc });
   }
 
   private updateFlashes(tickFloat: number): void {
@@ -386,14 +492,12 @@ export class FxLayer {
     if (live) {
       // Sim keeps a dying entity: the live view plays 'die'; when it vanishes
       // from the state we take over at the decay/rubble phase.
-      const p = tileToWorld(live.x / FP, live.y / FP);
       this.deferred.set(ev.id, {
         defId, player: ev.player, colorIdx,
-        facing: live.facing, wx: p.x, wy: p.y, isBuilding,
+        facing: live.facing, x: live.x, y: live.y, isBuilding,
       });
     } else {
-      const p = tileToWorld(ev.x / FP, ev.y / FP);
-      this.spawnCorpse(defId, colorIdx, 0, p.x, p.y, isBuilding, /*playDie*/ !isBuilding, tick);
+      this.spawnCorpse(state, defId, colorIdx, 0, ev.x, ev.y, isBuilding, /*playDie*/ !isBuilding, tick);
     }
   }
 
@@ -402,20 +506,28 @@ export class FxLayer {
       if (state.entities.has(id)) continue;
       this.deferred.delete(id);
       // the live entity already played its die anim — start at decay/rubble
-      this.spawnCorpse(d.defId, d.colorIdx, d.facing, d.wx, d.wy, d.isBuilding, /*playDie*/ false, tickFloat);
+      this.spawnCorpse(state, d.defId, d.colorIdx, d.facing, d.x, d.y, d.isBuilding, /*playDie*/ false, tickFloat);
     }
   }
 
   private spawnCorpse(
+    state: GameState,
     defId: string,
     colorIdx: number | undefined,
     facing: number,
-    wx: number,
-    wy: number,
+    x: number,
+    y: number,
     isBuilding: boolean,
     playDie: boolean,
     tick: number,
   ): void {
+    const { x: wx, y: wy } = tileToWorld(x / FP, y / FP);
+    const tileX = Math.floor(x / FP);
+    const tileY = Math.floor(y / FP);
+    if (isBuilding && this.inSight(state, x, y)) {
+      const size = gameData.buildings[defId]?.size ?? 1;
+      this.burst(wx, wy - size * 6, tick, 6 + size * 5, size * HALF_W * 1.5, 1 + size * 0.25);
+    }
     const sprite = new Sprite();
     sprite.position.set(Math.round(wx), Math.round(wy));
     sprite.zIndex = wy - 3000; // above farms (-4000), below live entities
@@ -431,7 +543,7 @@ export class FxLayer {
       sprite.anchor.set(frame.anchorX, frame.anchorY);
       sprite.scale.set(frame.renderScale);
       this.corpses.push({
-        sprite, defId, colorIdx, facing, isBuilding: true,
+        sprite, tileX, tileY, defId, colorIdx, facing, isBuilding: true,
         phaseStart: tick, phase: 'rubble', dieFrames: 0, decayFrames: 0, lastFrameKey: 'rubble',
       });
       return;
@@ -446,14 +558,16 @@ export class FxLayer {
     }
     const phase: Corpse['phase'] = playDie && dieFrames > 0 ? 'die' : decayFrames > 0 ? 'decay' : 'fade';
     this.corpses.push({
-      sprite, defId, colorIdx, facing, isBuilding: false,
+      sprite, tileX, tileY, defId, colorIdx, facing, isBuilding: false,
       phaseStart: tick, phase, dieFrames, decayFrames, lastFrameKey: '',
     });
   }
 
-  private updateCorpses(tickFloat: number): void {
+  private updateCorpses(state: GameState, tickFloat: number): void {
+    const vis = state.players[this.humanPlayer]?.visibility ?? null;
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const c = this.corpses[i];
+      c.sprite.visible = tileVisibility(vis, state.map, c.tileX, c.tileY) === 2;
       const age = tickFloat - c.phaseStart;
 
       if (c.phase === 'rubble') {
@@ -524,7 +638,7 @@ export class FxLayer {
       if (e.activity !== 'converting' || e.targetId === undefined) continue;
       if (!gameData.units[e.defId]?.converts) continue;
       const target: Entity | undefined = state.entities.get(e.targetId);
-      if (!target) continue;
+      if (!target || !(this.inSight(state, e.x, e.y) || this.inSight(state, target.x, target.y))) continue;
       const a = tileToWorld(e.x / FP, e.y / FP);
       const b = tileToWorld(target.x / FP, target.y / FP);
       const ax = a.x, ay = a.y - 16;
@@ -553,20 +667,37 @@ export class FxLayer {
   }
 }
 
-/** Projectile silhouettes (no atlas frames exist for projectiles — drawn shapes). */
-function drawProjectileShape(gfx: Graphics, kind: ProjectileKind): void {
+const projectileContexts = new Map<ProjectileKind | 'shadow', GraphicsContext>();
+
+/** One shared vector shape per projectile kind (no atlas frames exist for them). */
+function projectileContext(kind: ProjectileKind | 'shadow'): GraphicsContext {
+  let shape = projectileContexts.get(kind);
+  if (shape) return shape;
+  shape = new GraphicsContext();
   switch (kind) {
     case 'arrow':
-      gfx.moveTo(-5, 0).lineTo(3, 0).stroke({ width: 1.5, color: 0x8a6a42 });
-      gfx.moveTo(3, 0).lineTo(5.5, 0).stroke({ width: 2, color: 0xd8d0c0 });
-      gfx.moveTo(-5, -1).lineTo(-3.5, 0).lineTo(-5, 1).stroke({ width: 1, color: 0xb99a6b });
+      shape.moveTo(-24, 0).lineTo(-8, 0).stroke({ width: 1.5, color: 0xf4eedd, alpha: 0.32 });
+      shape.moveTo(-8, 0).lineTo(6, 0).stroke({ width: 3, color: 0x1a1208, alpha: 0.55 });
+      shape.moveTo(-8, 0).lineTo(6, 0).stroke({ width: 1.6, color: 0xb98c55 });
+      shape.poly([5, -2, 10, 0, 5, 2]).fill(0xe6e2d8);
+      shape.moveTo(-9, -2).lineTo(-5.5, 0).lineTo(-9, 2).stroke({ width: 1.4, color: 0xf4eedd });
       break;
     case 'bolt':
-      gfx.moveTo(-3.5, 0).lineTo(2.5, 0).stroke({ width: 2, color: 0x555a62 });
-      gfx.moveTo(2.5, 0).lineTo(4.5, 0).stroke({ width: 2.5, color: 0xc9ccd2 });
+      shape.moveTo(-20, 0).lineTo(-5, 0).stroke({ width: 2, color: 0xf4eedd, alpha: 0.34 });
+      shape.moveTo(-5, 0).lineTo(4, 0).stroke({ width: 3.6, color: 0x1a1208, alpha: 0.6 });
+      shape.moveTo(-5, 0).lineTo(4, 0).stroke({ width: 2, color: 0x7d838c });
+      shape.poly([3, -2.4, 8, 0, 3, 2.4]).fill(0xe6e8ec);
       break;
     case 'stone':
-      gfx.circle(0, 0, 3.5).fill(0x76715f).stroke({ width: 1, color: 0x3a382e });
+      shape.circle(-9, 0, 2).fill({ color: 0xb8a582, alpha: 0.25 });
+      shape.circle(-5, 0, 3).fill({ color: 0xb8a582, alpha: 0.35 });
+      shape.circle(0, 0, 5).fill(0x76715f).stroke({ width: 1.25, color: 0x2c2a22 });
+      shape.circle(-1.4, -1.5, 1.8).fill(0xa29c86);
+      break;
+    case 'shadow':
+      shape.ellipse(0, 0, 5, 2.5).fill({ color: 0x000000, alpha: 0.3 });
       break;
   }
+  projectileContexts.set(kind, shape);
+  return shape;
 }

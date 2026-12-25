@@ -26,6 +26,7 @@ import {
   CAST_SHADOW_ALPHA, CONTACT_SHADOW_ALPHA, SHADOW_TEXTURE_SIZE,
   castShadowTransform, plotShadowTexture, roundShadowTexture,
 } from './groundDetail';
+import { attackLunge, attackStyle, drawBuildingOwner, drawUnitOwner } from './combatLook';
 import { tileVisibility } from './fog';
 import { PlayerResourceMemory } from './resourceMemory';
 
@@ -292,6 +293,8 @@ export function buildingArtKey(
   return `${colorIdx ?? 'none'}|${accent?.id ?? ''}|${joinKey}${candidates.join('|')}`;
 }
 
+const HIT_TINT = { unit: 0xffb09c, building: 0xffd2c4 } as const;
+
 export interface EntityView extends WallJoinedArt {
   root: Container;
   /** Ground shadows, in the layer below every entity so they never darken a neighbour. */
@@ -299,6 +302,11 @@ export interface EntityView extends WallJoinedArt {
   contactShadow: Sprite;
   /** The sprite's own silhouette laid on the ground; hidden for buildings. */
   castShadow: Sprite;
+  /** Owner's colour on the ground: a disc under troops, a kerb around buildings. */
+  ownerGround: Graphics;
+  /** Banner or shield worn by a finished building; created on first use. */
+  ownerMark: Graphics | null;
+  lastOwnerKey: string;
   ring: Graphics;
   /** Independent gate leaf/portcullis layer, drawn behind the permanent arch. */
   gateDoor: Sprite;
@@ -426,6 +434,8 @@ interface GhostRecord {
 
 interface GhostView extends WallJoinedArt {
   root: Container;
+  ownerGround: Graphics;
+  ownerMark: Graphics;
   lastFrameKey: string;
 }
 
@@ -854,9 +864,13 @@ export class WorldLayer {
     sprite.tint = GHOST_TINT;
     cornerSprite.tint = GHOST_TINT;
     root.alpha = GHOST_ALPHA;
-    root.addChild(cornerSprite, sprite, cornerPrimaryMask, cornerSecondaryMask);
+    const ownerGround = new Graphics();
+    const ownerMark = new Graphics();
+    root.addChild(
+      ownerGround, cornerSprite, sprite, ownerMark, cornerPrimaryMask, cornerSecondaryMask,
+    );
     this.container.addChild(root);
-    return { root, sprite, cornerSprite, cornerPrimaryMask, cornerSecondaryMask, lastFrameKey: '' };
+    return { root, ownerGround, ownerMark, sprite, cornerSprite, cornerPrimaryMask, cornerSecondaryMask, lastFrameKey: '' };
   }
 
   private createView(): EntityView {
@@ -881,10 +895,11 @@ export class WorldLayer {
     contactShadow.tint = 0x000000;
     const castShadow = new Sprite();
     castShadow.tint = 0x000000;
-    shadow.addChild(castShadow, contactShadow);
+    const ownerGround = new Graphics();
+    shadow.addChild(castShadow, contactShadow, ownerGround);
     this.shadowLayer.addChild(shadow);
     return {
-      root, shadow, contactShadow, castShadow, ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
+      root, shadow, contactShadow, castShadow, ownerGround, ownerMark: null, lastOwnerKey: '', ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
       sprite, gateDoor, gateOpenProgress: 0, gateLastTickFloat: 0, hpBar,
       lastFrameKey: '', lastAnim: '', animStartTick: 0, lastHpKey: '', lastRingKey: '', spriteTopPx: 0,
       renderFacing: 0,
@@ -1053,14 +1068,13 @@ export class WorldLayer {
       }
       // Trimmed visible top (frames carry transparent headroom): overlays like
       // the health bar must anchor to pixels, not the texture rect.
-      view.spriteTopPx = Math.round(
-        (this.assets.contentTopPx(resolvedName) - frame.anchorY * frame.texture.height)
-          * frame.renderScale * artScale.y,
-      );
+      view.spriteTopPx = this.artTopPx(resolvedName, frame, artScale);
       placeShadow(e, view);
       view.lastFrameKey = key;
     }
     view.shadow.position.copyFrom(view.root.position);
+    this.drawOwner(state, e, view);
+    this.applyAttackMotion(state, e, view, alpha, tickFloat);
     const gateOpen = e.defId === 'gate' && this.openGates.has(e.id);
     if (view.gateDoor.visible) {
       const elapsed = view.gateLastTickFloat === 0
@@ -1080,7 +1094,7 @@ export class WorldLayer {
     // tint. The blink deliberately wins: a hero being hurt is the more urgent read,
     // and the accent returns the moment the blink expires.
     const tint = (this.damagedUntil.get(e.id) ?? 0) > tickFloat
-      ? 0xff8070
+      ? HIT_TINT[e.kind === 'building' ? 'building' : 'unit']
       : (e.kind === 'unit' ? heroTintFor(e.defId) : undefined) ?? 0xffffff;
     view.sprite.tint = tint;
     view.cornerSprite.tint = tint;
@@ -1091,6 +1105,63 @@ export class WorldLayer {
     this.drawHpBar(e, view);
     this.updateCarryIcon(e, view);
     this.updateGarrisonBadge(e, view);
+  }
+
+  private artTopPx(name: string, frame: ResolvedFrame, artScale: ArtScale): number {
+    return Math.round(
+      (this.assets.contentTopPx(name) - frame.anchorY * frame.texture.height)
+        * frame.renderScale * artScale.y,
+    );
+  }
+
+  /** Whose is it? Gaia and resources wear nothing; everything else shows its owner. */
+  private drawOwner(state: GameState, e: Entity, view: EntityView): void {
+    const color = e.player === GAIA || e.kind === 'resource' || e.activity === 'dying'
+      ? undefined : state.players[e.player]?.setup.color;
+    const progress = e.buildProgress ?? 1000;
+    const key = color === undefined ? ''
+      : e.kind === 'building'
+        ? `${color}:${e.defId}:${progress >= 1000 ? 1 : 0}:${view.spriteTopPx}`
+        : `${color}:${e.defId}`;
+    if (key === view.lastOwnerKey) return;
+    view.lastOwnerKey = key;
+    view.ownerGround.visible = color !== undefined;
+    if (view.ownerMark) view.ownerMark.visible = color !== undefined;
+    if (color === undefined) return;
+    const ramp = this.assets.getPlayerRampCss(color);
+    if (e.kind !== 'building') {
+      drawUnitOwner(view.ownerGround, (gameData.units[e.defId]?.speed ?? 0) > 1.1, ramp);
+      return;
+    }
+    if (!view.ownerMark) {
+      view.ownerMark = new Graphics();
+      view.root.addChildAt(view.ownerMark, view.root.getChildIndex(view.hpBar));
+    }
+    drawBuildingOwner(view.ownerGround, view.ownerMark, {
+      defId: e.defId, progress, tileX: e.tileX, tileY: e.tileY, spriteTopPx: view.spriteTopPx,
+    }, ramp);
+  }
+
+  /** Throw the body at its target on the blow; the feet and overlays stay put. */
+  private applyAttackMotion(
+    state: GameState, e: Entity, view: EntityView, alpha: number, tickFloat: number,
+  ): void {
+    let dx = 0;
+    let dy = 0;
+    const blow = e.kind === 'unit' && e.activity !== 'dying' ? this.lastSwingTick.get(e.id) : undefined;
+    const reach = blow === undefined
+      ? 0 : attackLunge(attackStyle(e.defId), (tickFloat - blow) / TICKS_PER_SECOND);
+    const target = reach !== 0 && e.targetId !== undefined ? state.entities.get(e.targetId) : undefined;
+    if (target) {
+      // readWorldPos returns a shared scratch point: root already holds our own.
+      const at = this.readWorldPos(target, alpha);
+      const vx = at.x - view.root.position.x;
+      const vy = at.y - view.root.position.y;
+      const length = Math.hypot(vx, vy) || 1;
+      dx = (vx / length) * reach;
+      dy = (vy / length) * reach;
+    }
+    view.sprite.position.set(dx, dy);
   }
 
   /**
@@ -1396,6 +1467,12 @@ export class WorldLayer {
             view, frame, artScaleForFrame(g.defId, resolvedName), g.mirrored, g.corner,
           );
           view.root.alpha = GHOST_ALPHA * choice.alpha;
+          if (colorIdx !== undefined) {
+            drawBuildingOwner(view.ownerGround, view.ownerMark, {
+              defId: g.defId, progress: g.progress, tileX: g.tileX, tileY: g.tileY,
+              spriteTopPx: this.artTopPx(resolvedName, frame, artScaleForFrame(g.defId, resolvedName)),
+            }, this.assets.getPlayerRampCss(colorIdx));
+          }
         }
         view.root.position.set(Math.round(g.wx), Math.round(g.wy));
         view.root.zIndex = artZIndex(g.defId, g.progress, g.wy);
