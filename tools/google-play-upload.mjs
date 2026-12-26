@@ -81,8 +81,11 @@ const bundlePath = resolve(args.get('bundle') ?? 'android/app/build/outputs/bund
 const track = args.get('track') ?? process.env.GOOGLE_PLAY_TRACK ?? 'internal';
 const status = args.get('status') ?? process.env.GOOGLE_PLAY_RELEASE_STATUS ?? 'completed';
 const releaseName = args.get('name') ?? 'StoneSiege internal release';
-const notes = process.env.MOBILE_RELEASE_NOTES
-  ?? 'Upgraded buildings, walls, gates, troops, movement animations, and performance.';
+const storeMetadata = JSON.parse(
+  readFileSync(new URL('../store/metadata/en-US.json', import.meta.url), 'utf8'),
+);
+const notes = process.env.MOBILE_RELEASE_NOTES ?? storeMetadata.releaseNotes;
+if (!notes) throw new Error('Release notes are missing from store/metadata/en-US.json.');
 const credentialsPath = resolve(
   process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON ?? '.secrets/google-play-service-account.json',
 );

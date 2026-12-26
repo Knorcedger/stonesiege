@@ -158,7 +158,6 @@ if (!marketingVersion || !buildNumber) {
 }
 
 const build = await waitForBuild(marketingVersion, buildNumber);
-await attachBuildToVersion(marketingVersion, build);
 const group = await findGroup();
 if (!group) throw new Error(`Could not find internal TestFlight group "${GROUP_NAME}".`);
 
@@ -171,3 +170,6 @@ if (await groupHasBuild(group.id, build.id)) {
   });
   console.log(`Added iOS ${marketingVersion} (${buildNumber}) to TestFlight group "${GROUP_NAME}".`);
 }
+
+// Last, because it fails until the App Store version exists, and testers should not wait for that.
+await attachBuildToVersion(marketingVersion, build);
