@@ -1,8 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import {
+  androidBundleVersion,
+  androidReleaseName,
+  assertJarVerified,
+  assertPackageVersion,
+  exportOptionsForProfile,
+} from './mobile-packages.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mode = process.argv[2] ?? 'all';
@@ -48,6 +55,15 @@ function run(command, args, options = {}) {
   });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}`);
+}
+
+function capture(command, args, options = {}) {
+  const result = spawnSync(command, args, { cwd: root, ...options });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(`${command} exited with status ${result.status}: ${result.stderr}`);
+  }
+  return result.stdout;
 }
 
 function keychainPassword(service) {
@@ -110,8 +126,17 @@ function buildAndroid() {
       STONESIEGE_UPLOAD_KEY_PASSWORD: keyPassword,
     },
   });
+  checkAndroidBundle();
+}
+
+function checkAndroidBundle() {
   requireFile(androidBundle, 'Signed Android App Bundle');
-  run('jarsigner', ['-verify', androidBundle]);
+  const signature = capture('jarsigner', ['-J-Duser.language=en', '-verify', androidBundle]);
+  assertJarVerified(signature.toString(), androidBundle);
+  const manifest = capture('unzip', ['-p', androidBundle, 'base/manifest/AndroidManifest.xml']);
+  assertPackageVersion('Android', androidBundleVersion(manifest), {
+    version, build: androidVersionCode,
+  });
 }
 
 function buildIos() {
@@ -132,12 +157,19 @@ function buildIos() {
     `PROVISIONING_PROFILE_SPECIFIER=${profileName}`,
     'archive',
   ]);
+  const exportOptions = join(root, 'ios/build/ExportOptions.plist');
+  writeFileSync(exportOptions, exportOptionsForProfile(
+    readFileSync(join(root, 'ios/ExportOptions.plist'), 'utf8'), 'com.stonesiege.app', profileName,
+  ));
   run('xcodebuild', [
     '-exportArchive',
     '-archivePath', iosArchive,
     '-exportPath', iosExport,
-    '-exportOptionsPlist', 'ios/ExportOptions.plist',
-  ]);
+    '-exportOptionsPlist', exportOptions,
+  ], {
+    // Xcode's rsync starts a second one from PATH, and Homebrew's rejects Apple's options.
+    env: { PATH: `/usr/bin:${process.env.PATH}` },
+  });
   validateIos(iosPackage());
 }
 
@@ -148,9 +180,20 @@ function iosPackage() {
   return join(iosExport, ipa);
 }
 
+function checkIosPackage(ipa) {
+  const info = capture('unzip', ['-p', ipa, 'Payload/App.app/Info.plist']);
+  const read = (key) => capture(
+    '/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', '-'], { input: info },
+  ).toString().trim();
+  assertPackageVersion('iPhone', {
+    version: read('CFBundleShortVersionString'), build: read('CFBundleVersion'),
+  }, { version, build: iosBuild });
+}
+
 let validatedIosPath = '';
 function validateIos(ipa) {
   if (validatedIosPath === ipa) return;
+  checkIosPackage(ipa);
   requireFile(join(appleKeysDir, `AuthKey_${appleKeyId}.p8`), 'App Store Connect API key');
   const authArgs = ['--api-key', appleKeyId, '--api-issuer', appleIssuerId];
   run('xcrun', ['altool', '--validate-app', '-f', ipa, ...authArgs], {
@@ -160,7 +203,7 @@ function validateIos(ipa) {
 }
 
 function uploadAndroid() {
-  requireFile(androidBundle, 'Signed Android App Bundle');
+  checkAndroidBundle();
   requireFile(googleCredentials, 'Google Play service-account credentials');
   const track = process.env.GOOGLE_PLAY_TRACK ?? 'internal';
   const status = process.env.GOOGLE_PLAY_RELEASE_STATUS ?? 'completed';
@@ -169,7 +212,7 @@ function uploadAndroid() {
     '--bundle', androidBundle,
     '--track', track,
     '--status', status,
-    '--name', `${version} (${androidVersionCode}) - Internal`,
+    '--name', androidReleaseName(version, androidVersionCode, track),
   ], { env: { GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: googleCredentials } });
 }
 
@@ -204,6 +247,9 @@ if (mode === 'ios') {
   uploadIos();
 }
 if (mode === 'all' || mode === 'upload') {
+  // Check both first, so a stale iPhone package cannot stop a half-finished release.
+  checkAndroidBundle();
+  checkIosPackage(iosPackage());
   uploadAndroid();
   uploadIos();
 }

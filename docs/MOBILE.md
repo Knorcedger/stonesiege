@@ -170,9 +170,12 @@ npm run release:ios
 Release builds report gameplay statistics to the official service. Set `VITE_ANALYTICS_ENDPOINT` to use
 another address. The build stops if the synchronized web files do not contain it.
 
+Uploads stop if a package on disk is unsigned or was built for another version or build number.
+
 Google Play defaults to the `internal` track. A future public release must opt in explicitly, for
 example `GOOGLE_PLAY_TRACK=production npm run release:android`, after the store listing and policy
-work is complete. `MOBILE_RELEASE_NOTES` overrides the Android release notes. Set
+work is complete. The Android release notes come from
+`store/metadata/en-US.json`; `MOBILE_RELEASE_NOTES` overrides them. Set
 `MOBILE_RELEASE_SKIP_TESTS=1` only when the exact synchronized commit has already passed the
 release checks. iOS defaults to the `StoneSiege Internal` group; override it with
 `APP_STORE_CONNECT_BETA_GROUP` when another TestFlight group is desired.
