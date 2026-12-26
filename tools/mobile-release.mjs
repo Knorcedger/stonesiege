@@ -137,7 +137,10 @@ function buildIos() {
     '-archivePath', iosArchive,
     '-exportPath', iosExport,
     '-exportOptionsPlist', 'ios/ExportOptions.plist',
-  ]);
+  ], {
+    // Xcode's rsync starts a second one from PATH, and Homebrew's rejects Apple's options.
+    env: { PATH: `/usr/bin:${process.env.PATH}` },
+  });
   validateIos(iosPackage());
 }
 
