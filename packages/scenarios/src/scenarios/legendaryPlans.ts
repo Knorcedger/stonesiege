@@ -96,7 +96,7 @@ export const chapterPlans: Record<string, ChapterPlan> = {
     camp: [14, 50],
     army: [['pikeman', 10], ['champion', 6], ['eliteLongbowman', 12], ['trebuchet', 2]],
     foes: [{ at: [32, 18], units: [['pikeman', 5], ['crossbowman', 4]] }],
-    fort: [['castle', 36, 9, 'campaign-target'], ['guardTower', 32, 13], ['townCenter', 43, 13]],
+    fort: [['castle', 36, 9, 'campaign-target'], ['townCenter', 43, 13]],
     events: [
       {
         id: 'guns-landed', at: 50, speaker: 'Chronicle',
@@ -217,10 +217,10 @@ export const chapterPlans: Record<string, ChapterPlan> = {
     camp: [10, 57],
     army: [['pikeman', 12], ['champion', 6], ['eliteLongbowman', 12], ['trebuchet', 3]],
     detachments: [{ at: [60, 34], units: [['champion', 6], ['eliteLongbowman', 6]] }],
-    foes: [{ at: [34, 32], units: [['chevalier', 4], ['pikeman', 8], ['crossbowman', 8]] }],
+    foes: [{ at: [34, 32], units: [['chevalier', 3], ['pikeman', 6], ['crossbowman', 5]] }],
     fort: [
       ['castle', 35, 15, 'campaign-target'], ['townCenter', 28, 12], ['barracks', 43, 12],
-      ['guardTower', 28, 24], ['guardTower', 45, 24], ['guardTower', 37, 25],
+      ['guardTower', 28, 24], ['guardTower', 45, 24],
     ],
     walls: { x0: 24, y0: 8, x1: 49, y1: 28, gaps: [[35, 28], [36, 28], [37, 28], [38, 28], [24, 18], [24, 19], [49, 18], [49, 19], [49, 20]] },
     events: [
@@ -455,12 +455,12 @@ export const chapterPlans: Record<string, ChapterPlan> = {
     camp: [46, 34],
     army: [['eliteHousecarl', 14], ['pikeman', 6], ['arbalester', 8]],
     detachments: [{ at: [38, 35], units: [['eliteHousecarl', 3]] }],
-    foes: [{ at: [10, 33], units: [['champion', 8], ['pikeman', 6], ['longbowman', 8], ['knight', 4]] }],
+    foes: [{ at: [10, 33], units: [['champion', 11], ['pikeman', 6], ['longbowman', 8], ['knight', 4]] }],
     events: [
       {
         id: 'southern-ford', at: 105, speaker: 'Tostig Godwinson',
         text: 'They have found the lower ford. We will have them on two sides now.',
-        foes: [{ at: [24, 62], units: [['champion', 8], ['knight', 6]] }], strike: 'camp',
+        foes: [{ at: [22, 62], units: [['champion', 12], ['knight', 8]] }], strike: 'camp',
       },
       {
         id: 'eystein', at: 165, speaker: 'Eystein Orre',
@@ -474,7 +474,7 @@ export const chapterPlans: Record<string, ChapterPlan> = {
       },
     ],
     pressure: { from: 50, every: 45 },
-    standFor: 200, hold: 330,
+    standFor: 260, hold: 330,
     stood: 'The ring never breaks. Godwinson’s host draws off to count its dead, and for one evening the bridge belongs to Harald. In the histories he fell here, and the Viking age fell with him.',
     turn: 108,
     minutes: '4–8 min',
@@ -637,7 +637,7 @@ export const chapterPlans: Record<string, ChapterPlan> = {
         foes: [{ at: [14, 26], units: [['knight', 4], ['champion', 4]] }], strike: near(36, 48),
       },
     ],
-    pressure: { from: 165, every: 55, strike: 'hunt', party: { at: [62, 28], units: [['knight', 4], ['champion', 4]] } },
+    pressure: { from: 200, every: 55, strike: 'hunt', party: { at: [62, 28], units: [['knight', 4], ['champion', 4]] } },
     minutes: '2–5 min',
   },
   'joan-06-compiegne': {
@@ -1014,7 +1014,7 @@ export const chapterPlans: Record<string, ChapterPlan> = {
     camp: [20, 57],
     army: [['eliteCataphract', 8], ['pikeman', 8], ['arbalester', 10], ['trebuchet', 2]],
     detachments: [{ at: [58, 46], units: [['knight', 6], ['champion', 4]] }],
-    foes: [{ at: [32, 30], units: [['mamluk', 5], ['pikeman', 7], ['crossbowman', 7]] }],
+    foes: [{ at: [32, 30], units: [['mamluk', 3], ['pikeman', 5], ['crossbowman', 5]] }],
     fort: [
       ['castle', 32, 12, 'campaign-target'], ['townCenter', 40, 9], ['barracks', 42, 18], ['guardTower', 29, 22], ['guardTower', 39, 22],
     ],
@@ -1110,7 +1110,7 @@ export const chapterPlans: Record<string, ChapterPlan> = {
       {
         id: 'frankish-column', at: 180, speaker: 'Chronicle',
         text: 'The Frankish column is on the eastern road, with rams. This is what they came for.',
-        foes: [{ at: [64, 32], units: [['knight', 6], ['pikeman', 6], ['crossbowman', 5], ['batteringRam', 2]] }], strike: 'camp',
+        foes: [{ at: [64, 32], units: [['knight', 9], ['pikeman', 8], ['crossbowman', 6], ['batteringRam', 2]] }], strike: 'camp',
       },
     ],
     pressure: { from: 45, every: 60 },

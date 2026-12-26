@@ -195,7 +195,7 @@ export const wallaceChapter01 = chapter({
   act: 'Act I — The Outlaw',
   date: 'May 1297',
   location: 'Lanarkshire',
-  estimatedMinutes: '6–10 min',
+  estimatedMinutes: '4–8 min',
   image: IMAGE.uprising,
   imageAlt: 'Wallace musters a small band on a misty ridge above Lanark.',
   difficulty: {
@@ -1113,7 +1113,7 @@ export const wallaceChapter11 = chapter({
   act: 'Act V — The Unbroken',
   date: '1303–1304',
   location: 'The Forest of Selkirk',
-  estimatedMinutes: '15–25 min',
+  estimatedMinutes: '12–20 min',
   image: IMAGE.unbroken,
   imageAlt: 'An older Wallace plans with outlawed veterans in a rain-soaked forest camp.',
   difficulty: {

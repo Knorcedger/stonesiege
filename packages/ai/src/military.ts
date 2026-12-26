@@ -86,6 +86,8 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
   /** Tick the current wave target was locked — sieges that stall time out. */
   let waveTargetSince = -1;
   let defendTarget: EntityId = -1;
+  /** Guards already sent at `defendTarget`; idle later arrivals still need their order. */
+  let guardsSent = new Set<EntityId>();
   let counterattackUntil = -1; // defender: attack window after repelling a raid
   let forced: { area: BotRect | null } | null = null;
   /** Scripted (attackNow) destination — persists until the units arrive, die, or a
@@ -207,9 +209,16 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
       const guardIds = new Set(guards.map((e) => e.id));
       if (guards.length === 0) return guardIds;
       const intruder = nearestSighting(near, snap.baseX, snap.baseY)!;
-      if (defendTarget !== intruder.id) {
+      const fresh = defendTarget !== intruder.id;
+      if (fresh) {
         defendTarget = intruder.id;
-        const units = guards.map((e) => e.id);
+        guardsSent = new Set();
+      }
+      // Later arrivals only when idle: a wave marching out past the base keeps its order.
+      const units = guards.filter((e) => fresh || (e.activity === 'idle' && !guardsSent.has(e.id)))
+        .map((e) => e.id);
+      if (units.length > 0) {
+        for (const id of units) guardsSent.add(id);
         cmds.push(ctx.tuning.neverAttack
           ? { kind: 'move', player, units, x: intruder.x, y: intruder.y }
           : intruder.visibleNow

@@ -18,6 +18,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   minutes long, and a few of Wallace's economy chapters are longer than the card used to say.
 - Villagers who begin a chapter standing in their fields or beside the trees now start working at
   once. In four Wallace chapters they stood idle until told.
+- Computer soldiers who reach their base while you are already attacking it now join the defence.
+  They used to stand still until you changed who was in front.
 - Clicking a unit on its body or head selects that unit, not the building behind it.
 - The arrow to an off-screen objective stands beside the selection and objectives panels, never on or
   under them.

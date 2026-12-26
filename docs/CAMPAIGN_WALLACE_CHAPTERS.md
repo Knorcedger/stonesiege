@@ -6,7 +6,7 @@ the decisive battles begin with an appropriate force already in the field.
 
 | Act | Chapter | Historical beat | Target length | Difficulty |
 | --- | --- | --- | --- | --- |
-| I — The Outlaw | 1. A Name in the Ledger | Scotland after the 1296 conquest; the hidden Lanarkshire camp | 6–10 min | Recruit (1/5) |
+| I — The Outlaw | 1. A Name in the Ledger | Scotland after the 1296 conquest; the hidden Lanarkshire camp | 4–8 min | Recruit (1/5) |
 | | 2. The Sheriff of Lanark | Killing of William Heselrig, May 1297 | 1–3 min | Soldier (2/5) |
 | | 3. The Camp on the Tay | The raid becomes a sustainable rising | 12–20 min | Soldier (2/5) |
 | | 4. The Justiciar Flees | Wallace and Douglas drive William de Ormesby from Scone | 2–5 min | Veteran (3/5) |
@@ -16,7 +16,7 @@ the decisive battles begin with an appropriate force already in the field.
 | | 8. Fire on the Tyne | Corbridge, Hexham, and protection of the priory | 4–8 min | Veteran (3/5) |
 | IV — The Broken Field | 9. The Schiltrons | Preparation before Falkirk | 1–5 min | Veteran (3/5) |
 | | 10. The Broken Field | Battle, noble withdrawal, and escape to the Torwood | 5–9 min | Legend (5/5) |
-| V — The Unbroken | 11. The Forest | Return from France, Happrew, and the outlaw war | 15–25 min | Captain (4/5) |
+| V — The Unbroken | 11. The Forest | Return from France, Happrew, and the outlaw war | 12–20 min | Captain (4/5) |
 | | 12. The Unbroken | Earnside, capture, trial, execution, and legacy | 2–6 min | Captain (4/5) |
 
 ## Historical framing
