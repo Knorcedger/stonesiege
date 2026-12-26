@@ -13,6 +13,7 @@
 // the player explicitly discards it.
 
 import type { Command, Game, GameConfig, SimEvent } from '@bf/sim/types';
+import { SIM_RULES_REVISION } from '@bf/sim/rules';
 import { gameData } from '@bf/data';
 import { scenariosById } from '@bf/scenarios';
 import { BOT_DIFFICULTIES, type BotDifficulty } from '@bf/ai';
@@ -33,6 +34,12 @@ const INDEX_KEY = 'bf.match.index.v1';
 /** One record per advanced tick that carried commands: [pre-advance tick, commands]. */
 export type CommandLog = Array<[number, Command[]]>;
 
+/** A serialized game state that a command log continues from. */
+export interface SavedBase {
+  tick: number;
+  serialized: unknown;
+}
+
 export interface PracticeSnapshot {
   version: number;
   mode: 'practice';
@@ -41,6 +48,14 @@ export interface PracticeSnapshot {
   setup: PracticeSetup;
   /** state.tick the match had reached when snapshotted. */
   tick: number;
+  /** rulesStamp() at save time; absent in saves from 0.1.2 and earlier. */
+  rules?: string;
+  /**
+   * Where `log` starts, for a match carried over from older rules. Its earlier
+   * orders cannot be replayed any more, so it restarts from this state.
+   * Absent when the log covers the match from its first tick.
+   */
+  base?: SavedBase;
   log: CommandLog;
   /** game.serialize() blob when the sim provides one (fast-path restore). */
   serialized?: unknown;
@@ -101,11 +116,39 @@ function hashString(s: string): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+const isBase = (b: unknown): b is SavedBase => {
+  const c = b as SavedBase | null;
+  return !!c && isInt(c.tick) && c.tick >= 0 && !!c.serialized && typeof c.serialized === 'object';
+};
+
+let rulesStampCache: string | null = null;
+
+/** Everything besides the orders that decides how a practice match replays. */
+export function rulesStamp(): string {
+  rulesStampCache ??= `${SIM_RULES_REVISION}-${hashString(JSON.stringify(gameData))}`;
+  return rulesStampCache;
+}
+
+/**
+ * Where a practice save restarts from, and the orders to replay from there.
+ * Under unchanged rules that is the log as saved. A save from other rules
+ * continues from its stored state instead, which becomes its new base; null
+ * when it has no stored state to continue from.
+ */
+export function practiceOrigin(
+  snapshot: PracticeSnapshot,
+): { base: SavedBase | null; log: CommandLog } | null {
+  if (snapshot.rules === rulesStamp()) return { base: snapshot.base ?? null, log: snapshot.log };
+  const stored = { tick: snapshot.tick, serialized: snapshot.serialized };
+  return isBase(stored) ? { base: stored, log: [] } : null;
+}
+
 const fingerprintCache = new Map<string, string | null>();
 
 /**
  * Content fingerprint of a scenario replay's inputs: the authored ScenarioDef
- * (pure declarative data — JSON captures all of it) plus the full game data.
+ * (pure declarative data — JSON captures all of it), the full game data and
+ * the simulation's rules revision.
  * Null for scenario ids the current build no longer authors. Cached — defs and
  * game data are immutable for the life of the app.
  */
@@ -113,7 +156,7 @@ export function scenarioFingerprint(scenarioId: string): string | null {
   const cached = fingerprintCache.get(scenarioId);
   if (cached !== undefined) return cached;
   const def = scenariosById[scenarioId];
-  const fp = def ? hashString(`${JSON.stringify(def)}\0${JSON.stringify(gameData)}`) : null;
+  const fp = def ? hashString(`${JSON.stringify(def)}\0${rulesStamp()}`) : null;
   fingerprintCache.set(scenarioId, fp);
   return fp;
 }
@@ -141,6 +184,7 @@ export function decodeSnapshot(raw: string | null): MatchSnapshot | null {
     const resourceMemory = (s.resourceMemory === undefined
       ? null : canonicalResourceMemorySnapshot(s.resourceMemory)) ?? undefined;
     if (s.mode === 'practice') {
+      if (s.base !== undefined && !isBase(s.base)) return null;
       const cfg = s.config;
       if (!cfg || typeof cfg.seed !== 'number' || !Array.isArray(cfg.players)) return null;
       // only seed-generated practice maps replay from a stored config; scenario
@@ -505,6 +549,25 @@ export function saveSnapshot(snapshot: MatchSnapshot): boolean {
 
 export function loadSnapshot(slot: SaveSlot): MatchSnapshot | null {
   return decodeSnapshot(appStorage.get(slotKey(slot)));
+}
+
+/**
+ * The chapter a slot's save belongs to when an update changed that chapter or
+ * the rules under it, so the save itself can no longer be continued. Null for
+ * a save that still loads, and for one that is damaged.
+ */
+export function outdatedChapter(slot: SaveSlot): string | null {
+  const raw = appStorage.get(slotKey(slot));
+  if (raw === null) return null;
+  try {
+    const s = JSON.parse(raw) as Partial<ScenarioSnapshot> | null;
+    if (s?.mode !== 'scenario' || typeof s.scenarioId !== 'string') return null;
+    const current = scenarioFingerprint(s.scenarioId);
+    if (current === null || s.fingerprint === current) return null;
+    return decodeSnapshot(JSON.stringify({ ...s, fingerprint: current })) ? s.scenarioId : null;
+  } catch {
+    return null;
+  }
 }
 
 export function clearSnapshot(slot: SaveSlot): void {

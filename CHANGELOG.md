@@ -154,6 +154,9 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- A practice match saved in an earlier version now continues where you left it, with the same units,
+  buildings and stockpiles. A campaign chapter that has changed since your save offers to start again,
+  and the chapters you have finished still count.
 - Computer opponents finish the matches they are winning. At every difficulty a bot could march its
   whole army to your last Town Center and then stand beside it for the rest of the game, because
   it was chasing villagers who had taken shelter inside and had never noticed the building itself.

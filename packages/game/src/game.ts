@@ -73,7 +73,8 @@ import { activeArtworkMode } from './developerTools';
 import { NATIVE_BACK_EVENT, NATIVE_PAUSE_EVENT } from './nativeEvents';
 import {
   campaignSlot, clearSnapshot, hasSnapshot, loadSnapshot, PRACTICE_SLOT,
-  replaySnapshotIncrementally, saveSnapshotDetailed, scenarioFingerprint, type SaveSlot,
+  outdatedChapter, practiceOrigin, replaySnapshotIncrementally, rulesStamp, saveSnapshotDetailed,
+  scenarioFingerprint, type SaveSlot,
   SNAPSHOT_VERSION, trySerialize, type CommandLog, type MatchSnapshot,
 } from './persist';
 import { artworkLoadingStage, MatchLoadingScreen, withTimeout } from './loadingScreen';
@@ -256,6 +257,19 @@ export async function runGame(
     // Only a resume reaches here, so the failing save is the one it named.
     const slot = options.mode === 'resume' ? options.slot : null;
     const canDiscard = slot !== null && hasSnapshot(slot);
+    const chapter = slot === null ? null : outdatedChapter(slot);
+    if (chapter !== null) {
+      loading.fail('This save cannot be continued, but every chapter you have finished still counts.', {
+        canDiscard: false,
+        onRestart: () => {
+          setNavHint({ kind: 'startScenario', scenarioId: chapter });
+          window.location.reload();
+        },
+        onReturn: () => window.location.reload(),
+        onDiscard: () => undefined,
+      });
+      return;
+    }
     const nextStep = canDiscard
       ? 'You can return safely and try again, or discard only this save.'
       : 'Return to the title and start a new match.';
@@ -336,7 +350,16 @@ async function bootGame(
     && !hasComputerPlayers
     ? gameFromSerialized(snapshot.serialized)
     : null;
-  const game = restored ?? createGame(config);
+  // Only practice matches can be carried across a rules change: a chapter's
+  // trigger state lives in its event history, not in the serialized sim.
+  const origin = snapshot?.mode === 'practice' ? practiceOrigin(snapshot) : null;
+  const base = origin?.base ?? null;
+  // Cloned: the running game must not alter the state the next save starts from.
+  const fromBase = base && !restored ? gameFromSerialized(structuredClone(base.serialized)) : null;
+  if (snapshot?.mode === 'practice' && !restored && (!origin || (base && !fromBase))) {
+    throw new Error('This saved match was made by an older version of StoneSiege and cannot be continued.');
+  }
+  const game = restored ?? fromBase ?? createGame(config);
   if (!snapshot && plan.meta?.id === SHOWCASE_SCENARIO_ID) stageShowcaseEconomy(game);
   recordPopulation(tallies, game.state.players[humanPlayer]?.pop ?? 0);
   const meta = plan.meta;
@@ -455,7 +478,7 @@ async function bootGame(
   // Otherwise: replay the recorded command log — the deterministic sim (and,
   // for scenarios, the deterministic trigger runtime fed the same events)
   // rebuilds the exact snapshotted state (GDD suspend/resume).
-  const commandLog: CommandLog = snapshot?.log ?? [[0, [{
+  const commandLog: CommandLog = origin?.log ?? snapshot?.log ?? [[0, [{
     kind: 'setProductionSpeed', player: humanPlayer, multiplier: config.productionSpeed ?? 2,
   }]]];
   let replayedPendingBotCommands: Command[] = [];
@@ -469,7 +492,7 @@ async function bootGame(
       progress: 0,
     });
     replaying = true;
-    await replaySnapshotIncrementally(game, snapshot, {
+    await replaySnapshotIncrementally(game, { ...snapshot, log: commandLog }, {
       onEvents: (events) => {
         // Re-run controller decisions while the recorded commands rebuild the
         // sim. Their output is already in the log except for the final tick;
@@ -920,6 +943,7 @@ async function bootGame(
     } else if (plan.setup) {
       result = saveSnapshotDetailed({
         version: SNAPSHOT_VERSION, mode: 'practice', config, setup: plan.setup,
+        rules: rulesStamp(), ...(base ? { base } : {}),
         tick: st.tick, log: commandLog, tallies: copyTallies(tallies),
         analyticsMatchId: matchId,
         resourceMemory: resourceMemory.snapshot(), ...withBlob,

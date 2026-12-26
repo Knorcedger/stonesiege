@@ -91,6 +91,8 @@ export function syncLoadingPresentation(
 
 export type LoadingRecoveryActions = {
   canDiscard: boolean;
+  /** Offered first when the save's chapter can only be started again. */
+  onRestart?: () => void;
   onReturn(): void;
   onDiscard(): void;
 };
@@ -324,8 +326,20 @@ export class MatchLoadingScreen {
     this.view.detail.textContent = message;
     this.actions.replaceChildren();
 
+    const { onRestart } = recovery;
+    let restart: HTMLButtonElement | null = null;
+    if (onRestart) {
+      this.view.title.textContent = 'This chapter has changed';
+      this.view.status.textContent = 'An update changed it since your last save.';
+      restart = document.createElement('button');
+      restart.className = 'bf-loading-btn';
+      restart.textContent = 'Start chapter again';
+      restart.addEventListener('click', onRestart, { once: true });
+      this.actions.appendChild(restart);
+    }
+
     const back = document.createElement('button');
-    back.className = 'bf-loading-btn';
+    back.className = restart ? 'bf-loading-btn ghost' : 'bf-loading-btn';
     back.textContent = 'Return to title';
     back.addEventListener('click', recovery.onReturn);
     this.actions.appendChild(back);
@@ -346,7 +360,7 @@ export class MatchLoadingScreen {
       });
       this.actions.appendChild(discard);
     }
-    back.focus();
+    (restart ?? back).focus();
   }
 
   failFresh(message: string, recovery: FreshLoadingRecoveryActions): void {
