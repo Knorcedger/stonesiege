@@ -110,7 +110,7 @@ export function isFoodAnimalDef(defId: string): boolean {
 export const GATHER_LEASH = 30;
 
 /** Own finished fields with nothing left to harvest: they wait for a manual replant. */
-export function fallowFarms(snap: Snapshot): Entity[] {
+function fallowFarms(snap: Snapshot): Entity[] {
   return (snap.own.farm ?? []).filter((f) => (f.amountLeft ?? 0) <= 0);
 }
 

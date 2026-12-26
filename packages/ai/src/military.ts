@@ -418,9 +418,10 @@ export function createMilitary(ctx: Ctx): MilitaryManager {
     // wave, and the requirement relaxes smoothly if production cannot keep up —
     // the old 3-minute deadline snapped straight back to dribble-size waves that
     // re-bounced off the same garrisoned town forever.
+    // (after an assault that broke on the town the full time is taken, rams or not)
     const idleDecay = plan.savingForAge
       ? 0
-      : Math.floor(Math.max(0, snap.tick - waveEndedAt - t.waveCooldown) / (snap.rams.length > 0 ? 1200 : 2400));
+      : Math.floor(Math.max(0, snap.tick - waveEndedAt - t.waveCooldown) / (snap.rams.length > 0 && wallsBoost === 0 ? 1200 : 2400));
     const needFloor = Math.max(t.regroupArmy, t.minArmyBeforeAgeUp);
     // The siege-failure boost exists to out-mass a DEFENDED town. It is JUSTIFIED
     // only by the threat actually seen: when the enemy field army is small or gone,

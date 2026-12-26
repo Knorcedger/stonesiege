@@ -7,19 +7,13 @@ import { gameData } from '@bf/data';
 import { AGES } from '@bf/sim/types';
 import type { Command, Entity, EntityId } from '@bf/sim/types';
 import type { AgePlan, Ctx, Snapshot } from './snapshot';
-import { cheb, fallowFarms, farmsOverdue, GATHER_LEASH, isFoodAnimalDef, nearestEntity } from './snapshot';
+import { cheb, GATHER_LEASH, isFoodAnimalDef, nearestEntity } from './snapshot';
 
 /** Foundation build-progress watch: 60 s without progress = written off (full refund). */
 const FOUNDATION_STALL_TICKS = 1200;
 
 /** Fields that must stand before the Castle climb moves woodcutters onto food. */
 const CLIMB_FARMS = 9;
-
-/** Trees farther than this from every drop-off mean mostly walking, hardly chopping. */
-const CAMP_REACH = 6;
-/** Fewer standing trees than this around the drop-offs calls for the next lumber camp. */
-const CAMP_MIN_TREES = 6;
-const MAX_LUMBER_CAMPS = 4;
 
 /** Banked food beyond this (and beyond the next age) is a pile, not a plan. */
 const FOOD_GLUT = 1000;
@@ -224,21 +218,7 @@ export function createEconomy(ctx: Ctx): EconomyManager {
     const wall = t.walls && feudal && wallCount < 6 && snap.stock.stone >= 40 ? wallTile(snap) : null;
 
     const house: Need = { defId: 'house', nx: baseX, ny: baseY, needed: p.popCap - p.pop <= (t.interval >= 60 ? 3 : 5) && snap.providedSum <= p.popCap };
-    // the forest edge recedes: follow it with a fresh camp once the trees in reach of the
-    // old ones are gone, or fifteen woodcutters bring home less than one farmer
-    const woodDrops = [...(own.lumberCamp ?? []), ...(own.townCenter ?? [])];
-    const far = (e: Entity): boolean =>
-      woodDrops.every((d) => cheb(e.tileX, e.tileY, d.tileX, d.tileY) > CAMP_REACH);
-    const campCount = own.lumberCamp?.length ?? 0;
-    const spent = campCount > 0 && campCount < MAX_LUMBER_CAMPS
-      && !foundations.some((f) => f.defId === 'lumberCamp')
-      && snap.woodNodes.filter((e) => !far(e)).length < CAMP_MIN_TREES;
-    const nextWood = spent ? leashed(nearestEntity(snap.woodNodes.filter(far), baseX, baseY)) : null;
-    const lumberCamp: Need = {
-      defId: 'lumberCamp',
-      nx: (nextWood ?? nearestWood)?.tileX ?? baseX, ny: (nextWood ?? nearestWood)?.tileY ?? baseY,
-      needed: nextWood !== null || (!has('lumberCamp') && nearestWood !== null),
-    };
+    const lumberCamp: Need = { defId: 'lumberCamp', nx: nearestWood?.tileX ?? baseX, ny: nearestWood?.tileY ?? baseY, needed: !has('lumberCamp') && nearestWood !== null };
     // The mill is the FARM PREREQUISITE (sim canPlace enforces it): with no berry
     // patch inside the leash it still must go up — next to the TC — once the eco is
     // real, or farms are impossible and food income dies with the last sheep.
@@ -248,12 +228,6 @@ export function createEconomy(ctx: Ctx): EconomyManager {
     };
     const miningCamp: Need = { defId: 'miningCamp', nx: nearestGold?.tileX ?? baseX, ny: nearestGold?.tileY ?? baseY, needed: !has('miningCamp') && villagers.length >= 8 && nearestGold !== null };
     const barracks: Need = { defId: 'barracks', nx: baseX + 4, ny: baseY, needed: !has('barracks') && villagers.length >= t.barracksAt };
-    const farm: Need = {
-      defId: 'farm', nx: millAnchor?.tileX ?? baseX, ny: millAnchor?.tileY ?? baseY,
-      // farm count scales with the food workforce, else late-game food starves
-      needed: own.mill !== undefined && villagers.length >= 10
-        && farmCount < Math.max(t.farmTarget, Math.ceil(villagers.length * 0.6)),
-    };
     // Priority list semantics: the FIRST unmet need claims the resources it is short
     // of — nothing lower spends from THOSE stockpiles (else farms eat the barracks
     // wood forever), but needs paying from other resources proceed.
@@ -269,9 +243,6 @@ export function createEconomy(ctx: Ctx): EconomyManager {
         defId: 'watchTower', nx: baseX + dir.dx * 7, ny: baseY + dir.dy * 7,
         needed: t.towers && feudal && towerCount < (t.counterattackOnly || t.counters >= 2 ? 2 : 1),
       },
-      // the berries and herds are gone: fields come before any further workshop, or the
-      // whole town ends up chopping wood while the next age waits for food
-      { ...farm, needed: feudal && farmsOverdue(snap) && fallowFarms(snap).length === 0 },
       { defId: 'archeryRange', nx: baseX + 4, ny: baseY + 4, needed: feudal && !has('archeryRange') },
       { defId: 'blacksmith', nx: baseX - 4, ny: baseY + 4, needed: feudal && t.research && !has('blacksmith') },
       { defId: 'stable', nx: baseX - 4, ny: baseY - 4, needed: feudal && t.counters >= 1 && has('archeryRange') && !has('stable') },
@@ -291,7 +262,12 @@ export function createEconomy(ctx: Ctx): EconomyManager {
       // range double the reinforcement stream behind the big pushes
       { defId: 'barracks', nx: baseX + 6, ny: baseY - 4, needed: castle && t.counters >= 1 && (own.barracks?.length ?? 0) === 1 && snap.stock.wood >= 400 },
       { defId: 'archeryRange', nx: baseX + 8, ny: baseY + 2, needed: castle && t.counters >= 1 && (own.archeryRange?.length ?? 0) === 1 && snap.stock.wood >= 400 },
-      farm,
+      {
+        defId: 'farm', nx: millAnchor?.tileX ?? baseX, ny: millAnchor?.tileY ?? baseY,
+        // farm count scales with the food workforce, else late-game food starves
+        needed: own.mill !== undefined && villagers.length >= 10
+          && farmCount < Math.max(t.farmTarget, Math.ceil(villagers.length * 0.6)),
+      },
     ];
   };
 
@@ -595,12 +571,6 @@ export function createEconomy(ctx: Ctx): EconomyManager {
     decide(snap: Snapshot, plan: AgePlan, cmds: Command[]): void {
       // farms replant automatically (GDD mill auto-reseed) — issued once
       if (snap.p.autoReseed !== true) cmds.push({ kind: 'queueReseed', player, enabled: true });
-      // …but only in the instant a field runs dry: with the wood spent at that moment it
-      // lay fallow for good, and towns starved among a dozen dead farms. Replant by hand.
-      const fallow = fallowFarms(snap)[0];
-      if (fallow && !ramFund(snap) && snap.stock.wood >= (gameData.buildings.farm?.cost.wood ?? 0)) {
-        cmds.push({ kind: 'reseedFarm', player, farmId: fallow.id });
-      }
       doTownCenters(snap, plan, cmds);
       doBuildOrders(snap, plan, cmds);
       doTechs(snap, plan, cmds);
