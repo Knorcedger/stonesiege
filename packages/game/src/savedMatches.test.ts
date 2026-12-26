@@ -11,7 +11,7 @@ import {
   type CommandLog, type PracticeSnapshot,
 } from './persist';
 import { gameFromSerialized } from './simBridge';
-import { appStorage, makeMemoryStorage, setStorage } from './storage';
+import { appStorage, makeMemoryStorage, setStorageBackend } from './storage';
 
 const fixture = (name: string): URL => new URL(`./fixtures/${name}`, import.meta.url);
 const readFixture = <T>(name: string): T =>
@@ -84,7 +84,7 @@ describe('a chapter saved before an update', () => {
     }));
   };
   beforeEach(() => {
-    setStorage(makeMemoryStorage());
+    setStorageBackend(makeMemoryStorage());
     resetSaveIndexCache();
   });
 
