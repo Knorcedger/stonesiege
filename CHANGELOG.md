@@ -17,6 +17,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 - Beginner and Easy spend what they gather. Their opening attacks stay small and leave you
   time to settle in, but if a match runs past about twenty minutes their army slowly grows, so a player who
   never fights back will eventually lose.
+- A failed raid in William Wallace's seventh chapter no longer brings every garrison in the county down
+  on your winter camp. The men of Hexham and Corbridge's archers wait for the next chapter.
 - Unexplored land and the void beyond the map look the same, without a green line along the border.
 - **The first campaign chapters no longer end in half a minute.** Several opening chapters were
   lost in twenty to thirty seconds if you selected everyone and attacked. Early enemy lines are

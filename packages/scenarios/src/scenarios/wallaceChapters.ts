@@ -746,6 +746,13 @@ const c07Ryton = effectsWithout(
   (effect) => effect.kind === 'armTrigger' && effect.triggerId === 't06-relief-1',
 );
 
+// Corbridge and Hexham are the next chapter's fight, but every soldier placed there also joins the
+// sortie that answers a beaten raid on Ryton. Leaving out Hexham's billets and Corbridge's archers
+// means a lost raid costs the army, not the camp.
+const c07Garrison = wallace4.entities.filter((entity) => !(
+  entity.player === 2 && entity.y > 85 && ['manAtArms', 'longbowman'].includes(entity.def)
+));
+
 export const wallaceChapter07 = chapter({
   base: wallace4,
   id: 'wallace-07-winter',
@@ -799,6 +806,7 @@ export const wallaceChapter07 = chapter({
     'Build a Market and stockpile 300 gold',
   ],
   hints: wallace4.briefing.hints,
+  entities: c07Garrison,
   triggers: [
     ...beats('c07', [
       { at: 55, speaker: 'Graham', text: 'Stirling made you the government, and the government has nothing in its stores. Scotland was eaten bare before we ever won it.' },
