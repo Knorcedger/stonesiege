@@ -24,8 +24,10 @@ describe('sheetFigures', () => {
   });
 
   it('finds one complete figure in every cell of a shipped sheet', () => {
+    // A small copy of art/hd/frames/units/crossbowman-walk-grid-cutout-v1.png:
+    // CI checks out art/ as Git LFS pointers, not images.
     const sheet = PNG.sync.read(readFileSync(
-      new URL('../../art/hd/frames/units/crossbowman-walk-grid-cutout-v1.png', import.meta.url),
+      new URL('./fixtures/crossbowman-walk-sheet.png', import.meta.url),
     ));
     const heights = sheetFigures(sheet, 6, 5).map((figure) => figure.height);
     expect(heights).toHaveLength(30);
