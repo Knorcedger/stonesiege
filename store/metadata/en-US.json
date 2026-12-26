@@ -57,7 +57,7 @@
     "analytics": true,
     "purchases": false,
     "localData": "Settings, campaign progress, and saved matches; a random analytics session ID is held in session storage and discarded when the app closes, while a per-match random join ID remains with an active saved match; Android cloud backup is disabled",
-    "analyticsDetail": "Anonymous first-party StoneSiege gameplay statistics: app launches, menu screens visited, matches started/resumed/finished, outcome, duration, age reached, units killed and lost, peak population, civilization, map size, opponent count, difficulty, campaign chapter, platform, and app version. No cookies, advertising identifiers, persistent person/device identifiers, IP-address storage, or cross-app/cross-site tracking. Raw events are retained for up to two years on Railway/MongoDB Atlas infrastructure. Collection is optional and can be turned off in Settings under 'Share anonymous gameplay stats', after which no gameplay analytics request is sent."
+    "analyticsDetail": "Anonymous first-party StoneSiege gameplay statistics: app launches, menu screens visited, matches started/resumed/finished, outcome, duration, age reached, units killed and lost, peak population, civilization, map size, opponent count, difficulty, campaign chapter, platform, and app version. No cookies, advertising identifiers, persistent person/device identifiers, IP-address storage, or cross-app/cross-site tracking. Raw events are retained for up to two years on Hetzner/MongoDB Atlas infrastructure. Collection is optional and can be turned off in Settings under 'Share anonymous gameplay stats', after which no gameplay analytics request is sent."
   },
   "googlePlayDeclarations": {
     "containsAds": false,

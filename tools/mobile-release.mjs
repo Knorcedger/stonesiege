@@ -20,6 +20,11 @@ const xcodeProject = readFileSync(join(root, 'ios/App/App.xcodeproj/project.pbxp
 const iosBuild = xcodeProject.match(/CURRENT_PROJECT_VERSION = ([^;]+);/)?.[1];
 const iosVersion = xcodeProject.match(/MARKETING_VERSION = ([^;]+);/)?.[1];
 
+// A build without this address reports nothing at all, and nothing in the app shows it.
+const analyticsEndpoint = process.env.VITE_ANALYTICS_ENDPOINT
+  || 'https://api.stonesiegegame.com/api/events';
+const syncedWebBundles = ['android/app/src/main/assets/public', 'ios/App/App/public'];
+
 const androidBundle = join(root, 'android/app/build/outputs/bundle/release/app-release.aab');
 const iosArchive = join(root, 'ios/build/StoneSiege.xcarchive');
 const iosExport = join(root, 'ios/build/export');
@@ -75,7 +80,19 @@ function checksAndSync() {
     run('npm', ['audit', '--omit=dev']);
   }
   run('npm', ['run', 'store:check:local']);
-  run('npm', ['run', 'mobile:sync']);
+  run('npm', ['run', 'mobile:sync'], { env: { VITE_ANALYTICS_ENDPOINT: analyticsEndpoint } });
+  assertAnalyticsBundled();
+}
+
+function assertAnalyticsBundled() {
+  for (const bundle of syncedWebBundles) {
+    const assets = join(root, bundle, 'assets');
+    requireFile(assets, 'Synchronized web bundle');
+    const found = readdirSync(assets)
+      .filter((name) => name.endsWith('.js'))
+      .some((name) => readFileSync(join(assets, name), 'utf8').includes(analyticsEndpoint));
+    if (!found) throw new Error(`${bundle} does not contain the analytics address.`);
+  }
 }
 
 function buildAndroid() {

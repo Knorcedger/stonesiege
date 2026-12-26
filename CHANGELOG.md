@@ -96,7 +96,7 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   cookie, account, advertising identifier, or persistent person/device identifier. Turning off
   **Share anonymous gameplay stats** stops all gameplay analytics requests.
 - Updated the public privacy and store disclosures for the first-party service, its two-year raw
-  event retention, and its Railway/MongoDB Atlas infrastructure. The service stores no IP address.
+  event retention, and its Hetzner/MongoDB Atlas infrastructure. The service stores no IP address.
 - Roads look their age, and behave like roads. A road is now a ribbon of worn earth laid
   over the ground rather than a row of tile-shaped patches: it has a crown polished pale by
   traffic, two cart ruts that wander and break, damp shoulders, weeds, and a frayed edge that
@@ -154,6 +154,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- The iPhone and Android apps now send the anonymous gameplay statistics described in Settings. The
+  release build never included the service's address, so only the web version reported.
 - A practice match saved in an earlier version now continues where you left it, with the same units,
   buildings and stockpiles. A campaign chapter that has changed since your save offers to start again,
   and the chapters you have finished still count.
