@@ -1,18 +1,20 @@
-// Six complete historical campaigns for the non-Scottish civilizations. The terrain
-// and encounter grammar is deliberately shared: history/story/objectives are authored
-// per chapter, while one validated factory supplies readable battlefields, safe river
-// crossings, armies, bases, and trigger wiring. Tactical scale and dialogue are
+// Six complete historical campaigns for the non-Scottish civilizations. History, story and
+// objectives are authored here; the ground, the forces and the mid-mission events of each
+// chapter come from its entry in legendaryPlans.ts, and one validated factory turns the two
+// into entities and trigger wiring. Tactical scale and dialogue are
 // dramatized; dates, participants, broad outcomes, and campaign sequence follow the
 // established historical chronology described in each briefing.
 
 import type {
-  CampaignDef, CastMember, ChapterDifficulty, DifficultyRating, ScenarioDef,
-  ScenarioEntity, ScenarioMap, StoryPage, TriggerDef,
+  CampaignDef, CastMember, ChapterDifficulty, Condition, Rect, ScenarioDef,
+  ScenarioEntity, StoryPage, TriggerDef, TriggerEffect,
 } from '../schema';
-import { curveTiles } from './authoring';
+import { gameData } from '@bf/data';
+import { wallRing } from './authoring';
+import { chapterPlans, type ChapterPlan, type Force, type Party, type PlanEvent } from './legendaryPlans';
+import { MAP_SIZE, paintBattlefield, type Climate, type Point } from './legendaryTerrain';
 
 type MissionKind = 'journey' | 'retreat' | 'battle' | 'siege' | 'defend' | 'lastStand';
-type Climate = 'temperate' | 'northern' | 'steppe' | 'mediterranean' | 'desert';
 
 interface ChapterSource {
   id: string;
@@ -35,7 +37,7 @@ interface ChapterSource {
   stakes: string;
   /**
    * Story spoken while the chapter is being played. Without these a mission
-   * says its opening line, one line at 35 seconds, and nothing else until it
+   * says its opening line, its turning point, and nothing else until it
    * is won. Every entry is a banner and touches no game state, so the timings
    * are free to sit wherever the story wants them.
    */
@@ -69,36 +71,44 @@ interface CampaignSource {
 }
 
 /**
- * Difficulty follows the mission kind, because that is what actually varies
- * across these chapters: the map factory, the age, and the army sizes are
- * shared, so a siege is a siege whichever campaign it belongs to. A chapter
- * that departs from its kind's shape overrides the rating itself.
+ * Difficulty follows the mission kind. The first three chapters of every campaign also
+ * give the protagonist a second chance and lighter opposition (see `isEarly`), so their
+ * rating is a point lower; a chapter that departs from its kind overrides the rating itself.
  */
 const MISSION_DIFFICULTY: Record<MissionKind, ChapterDifficulty> = {
   journey: {
     rating: 2,
-    note: 'Won by arriving rather than by conquering; no enemy host bars the road.',
+    note: 'Won by arriving rather than by conquering, but the road is watched: expect an ambush, and keep the escort together.',
   },
   retreat: {
     rating: 3,
-    note: 'A fighting withdrawal: the protagonist has to reach the far ground alive, and pursuit does not stop.',
+    note: 'A fighting withdrawal: the protagonist and part of the army have to reach the far ground, and pursuit does not stop.',
   },
   battle: {
     rating: 4,
-    note: 'A stand-up field battle against a full historical host with no economy behind you.',
+    note: 'A stand-up field battle against successive enemy lines, with no economy behind you.',
   },
   siege: {
     rating: 3,
-    note: 'A prepared stronghold with towers covering the approach; siege engines need screening the whole way in.',
+    note: 'A prepared stronghold with towers covering the approach; siege engines need screening from sallies and relief.',
   },
   defend: {
     rating: 4,
-    note: 'Successive assaults on a base you must keep intact while replacing losses from it.',
+    note: 'Assaults from more than one direction, with rams, on a base you must keep standing while replacing losses from it.',
   },
   lastStand: {
     rating: 5,
-    note: 'Deliberately unwinnable in the ordinary sense: the host is overwhelming and the chapter is about how you lose.',
+    note: 'The host is overwhelming. What counts is how long the ring holds before the protagonist falls.',
   },
+};
+
+/** Chapters 1-3 of a campaign: where a new player is still learning to command. */
+const isEarly = (index: number): boolean => index < 3;
+
+const difficultyFor = (kind: MissionKind, index: number): ChapterDifficulty => {
+  const base = MISSION_DIFFICULTY[kind];
+  if (!isEarly(index)) return base;
+  return { ...base, rating: base.rating === 4 ? 3 : 2 };
 };
 
 /** The consequence half of a chapter's history, used as the aftermath's second beat. */
@@ -107,314 +117,401 @@ const consequenceParagraph = (history: string): string => {
   return paragraphs[paragraphs.length - 1];
 };
 
-const WIDTH = 72;
-const HEIGHT = 72;
-const PLAYER_AREA = { x: 6, y: 48, w: 24, h: 20 };
-const ENEMY_AREA = { x: 43, y: 5, w: 24, h: 25 };
-const GOAL_AREA = { x: 52, y: 8, w: 15, h: 17 };
-
-const climateBase: Record<Climate, string> = {
-  temperate: '.', northern: 'n', steppe: '.', mediterranean: '.', desert: 'a',
+const KIND_HINT: Record<MissionKind, string> = {
+  journey: 'Move the escort ahead of the protagonist, and stop to fight when an ambush is sprung.',
+  retreat: 'Keep everyone moving together. Turn on the pursuit only when it catches you.',
+  battle: 'Let the enemy come to you: ranged troops behind, infantry in front, and hold until they commit.',
+  siege: 'Screen the siege engines with infantry; the stronghold is the objective.',
+  defend: 'Meet each attack before it reaches the houses, kill the rams first, and keep training replacements.',
+  lastStand: 'Form a tight ring around the protagonist and do not chase.',
 };
 
-/** A traversable river battlefield: both halves connect through two broad fords. */
-function historicalMap(climate: Climate): ScenarioMap {
-  const grid = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(climateBase[climate]));
+const heroName = (source: CampaignSource): string => source.title.split(' — ')[0];
 
-  // Impassable cliff rim prevents edge-pathing; sparse forest gives the map shape.
-  for (let x = 0; x < WIDTH; x++) {
-    grid[0][x] = 'c'; grid[HEIGHT - 1][x] = 'c';
-  }
-  for (let y = 0; y < HEIGHT; y++) {
-    grid[y][0] = 'c'; grid[y][WIDTH - 1] = 'c';
-  }
-  for (let x = 3; x < WIDTH - 3; x += 4) {
-    grid[3][x] = 'T'; grid[HEIGHT - 4][x + (x % 3 === 0 ? 1 : 0)] = 'T';
-  }
+const RANK = 6;
 
-  // Three-tile river with generous crossings at the army route and southern flank.
-  for (let y = 3; y < HEIGHT - 3; y++) {
-    for (let x = 34; x <= 36; x++) grid[y][x] = 'w';
-  }
-  for (const [y0, y1] of [[30, 34], [51, 55]] as const) {
-    for (let y = y0; y <= y1; y++) for (let x = 33; x <= 37; x++) grid[y][x] = 's';
-  }
+const campArea = ([x, y]: Point): Rect => {
+  const left = Math.max(1, x - 7);
+  const top = Math.max(1, y - 6);
+  return {
+    x: left, y: top, w: Math.min(20, MAP_SIZE - 1 - left), h: Math.min(18, MAP_SIZE - 1 - top),
+  };
+};
 
-  // The route through the river is water the whole way: the southern ford, a
-  // shallow lane up the middle of the channel, and the northern crossing back
-  // onto the east bank. These tiles used to be painted as road, which put dry
-  // ground inside the river and hid where the map is actually crossable; they
-  // carry exactly the same traffic as shallows, and now they look like it.
-  for (let y = 25; y <= 54; y++) grid[y][35] = 's';
-  for (let x = 35; x <= 37; x++) grid[25][x] = 's';
+const forceSize = (units: Force): number => units.reduce((sum, [, count]) => sum + count, 0);
 
-  // The road from the player's camp to the goal, laid on a curve: it wanders up
-  // the west bank, wades the southern ford, and swings north on the east bank.
-  // Nothing is painted on water, so the crossing stays shallows the player can
-  // see through and the map's passability is exactly what it was when this road
-  // ran in straight lines with right-angle corners.
-  for (const [x, y] of curveTiles([
-    [12, 57], [19, 56], [25, 54], [30, 53], [35, 53], [40, 52],
-    [43, 47], [44, 41], [43, 35], [46, 29], [51, 24], [55, 19], [58, 15],
-  ])) {
-    if (y < 0 || y >= HEIGHT || x < 0 || x >= WIDTH) continue;
-    if (grid[y][x] === 'w' || grid[y][x] === 's') continue;
-    grid[y][x] = 'r';
-  }
+/** A party in ranks of six from its top-left tile. */
+function deploy(party: Party, player: number, refPrefix?: string, firstRef = 1): ScenarioEntity[] {
+  const defs = party.units.flatMap(([def, count]) => Array<string>(count).fill(def));
+  return defs.map((def, index) => ({
+    def,
+    player,
+    x: party.at[0] + (index % RANK),
+    y: party.at[1] + Math.floor(index / RANK),
+    ...(refPrefix ? { ref: `${refPrefix}-${firstRef + index}` } : {}),
+  }));
+}
 
-  // Gatherable pockets remain well away from the authored building footprints.
-  for (const [x, y, token] of [
-    [7, 39, 'G'], [8, 39, 'G'], [9, 39, 'G'],
-    [24, 64, 'S'], [25, 64, 'S'], [26, 64, 'S'],
-    [16, 45, 'B'], [17, 45, 'B'], [18, 45, 'B'],
-    [66, 40, 'G'], [67, 40, 'G'], [62, 34, 'S'], [63, 34, 'S'],
-  ] as Array<[number, number, string]>) grid[y][x] = token;
+const partyRefs = (parties: Party[], prefix: string): string[] => Array.from(
+  { length: parties.reduce((sum, party) => sum + forceSize(party.units), 0) },
+  (_, index) => `${prefix}-${index + 1}`,
+);
+
+function deployAll(parties: Party[], player: number, refPrefix?: string): ScenarioEntity[] {
+  let next = 1;
+  return parties.flatMap((party) => {
+    const placed = deploy(party, player, refPrefix, next);
+    next += placed.length;
+    return placed;
+  });
+}
+
+const enemyRefs = (plan: ChapterPlan): string[] => partyRefs(plan.foes, 'enemy');
+const eventRefs = (event: PlanEvent): string[] => partyRefs(event.foes ?? [], event.id);
+
+/** Where the enemy's main body stood at the start. */
+const enemyGround = ({ foes: [{ at: [x, y] }] }: ChapterPlan): Rect => {
+  const left = Math.max(1, x - 3);
+  const top = Math.max(1, y - 4);
+  return { x: left, y: top, w: Math.min(12, MAP_SIZE - 1 - left), h: Math.min(12, MAP_SIZE - 1 - top) };
+};
+
+/** What the pressure grows into when a chapter has gone on far longer than it should. */
+const mountingParty = (plan: ChapterPlan): Party => (plan.pressure.party
+  ? { at: plan.pressure.party.at, units: plan.pressure.party.units.map(([def, count]) => [def, count * 3]) }
+  : plan.foes[0]);
+/** Seconds after the first pressure before it grows. */
+const MOUNTS_AFTER = 420;
+
+const footprint = (entity: ScenarioEntity): Point[] => {
+  const size = gameData.buildings[entity.def]?.size ?? 1;
+  return Array.from({ length: size * size }, (_, index): Point => (
+    [entity.x + (index % size), entity.y + Math.floor(index / size)]
+  ));
+};
+
+/** Paint the ground, stand everyone on it, and put the protagonist behind their own army. */
+function deployChapter(source: CampaignSource, plan: ChapterPlan) {
+  const army = [
+    ...deploy({ at: plan.camp, units: plan.army }, 1),
+    ...(plan.detachments ?? []).flatMap((party) => deploy(party, 1)),
+  ];
+  const base = (plan.base ?? []).map(([def, x, y, ref]): ScenarioEntity => (
+    { def, player: 1, x, y, ...(ref ? { ref } : {}) }
+  ));
+  const fort = (plan.fort ?? []).map(([def, x, y, ref]): ScenarioEntity => (
+    { def, player: 2, x, y, ...(ref ? { ref } : {}) }
+  ));
+  const fortTiles = fort.flatMap(footprint);
+  const walls = plan.walls
+    ? wallRing(2, plan.walls.x0, plan.walls.y0, plan.walls.x1, plan.walls.y1, [...plan.walls.gaps, ...fortTiles])
+    : [];
+  const others = [...army, ...base, ...fort, ...walls, ...deployAll(plan.foes, 2, 'enemy')];
+  const arrivals = plan.events.flatMap((event) => [
+    ...deployAll(event.foes ?? [], 2), ...deployAll(event.allies ?? [], 1),
+  ]);
+  const pursuit = [...(plan.pressure.party ? deploy(plan.pressure.party, 2) : []), ...deploy(mountingParty(plan), 2)];
+  const standing = [...others, ...arrivals, ...pursuit].flatMap(footprint);
+
+  const climate = plan.climate ?? source.climate;
+  const bare = paintBattlefield(climate, plan.terrain, standing);
+  const taken = new Set(standing.map(([x, y]) => `${x},${y}`));
+  const open = ([x, y]: Point) => x > 1 && y > 1 && x < MAP_SIZE - 2 && y < MAP_SIZE - 2
+    && !taken.has(`${x},${y}`) && !'wsc'.includes(bare.rows[y][x]);
+  const [left, top] = plan.camp;
+  const depth = Math.ceil(forceSize(plan.army) / RANK);
+  const threat = plan.foes[0].at;
+  const distance = ([x, y]: Point) => (x - threat[0]) ** 2 + (y - threat[1]) ** 2;
+  const behind: Point[] = [
+    [left - 3, top + 1], [left + RANK + 2, top + 1], [left + 2, top - 3], [left + 2, top + depth + 2],
+  ];
+  const hero = behind.filter(open).sort((a, b) => distance(b) - distance(a))[0];
 
   return {
-    width: WIDTH,
-    height: HEIGHT,
-    legend: {
-      '.': { terrain: 'grass' },
-      n: { terrain: 'snow' },
-      a: { terrain: 'sand' },
-      d: { terrain: 'dirt' },
-      r: { terrain: 'road' },
-      w: { terrain: 'water' },
-      s: { terrain: 'shallows' },
-      c: { terrain: 'cliff' },
-      T: { terrain: climate === 'northern' ? 'snow' : 'grass', object: 'tree' },
-      G: { terrain: climate === 'desert' ? 'sand' : 'grass', object: 'gold' },
-      S: { terrain: climate === 'desert' ? 'sand' : 'grass', object: 'stone' },
-      B: { terrain: climate === 'desert' ? 'sand' : 'grass', object: 'berries' },
-    },
-    rows: grid.map((row) => row.join('')),
+    map: paintBattlefield(climate, plan.terrain, [...standing, hero]),
+    entities: [{ def: source.hero, player: 1, x: hero[0], y: hero[1], ref: 'protagonist' }, ...others],
+    hero,
   };
 }
 
-const uniqueUnit: Record<string, string> = {
-  scots: 'highlandRaider', english: 'longbowman', norse: 'housecarl', french: 'chevalier',
-  mongols: 'mangudai', byzantines: 'cataphract', saracens: 'mamluk',
-};
+function triggersFor(
+  source: CampaignSource, chapter: ChapterSource, plan: ChapterPlan, index: number, hero: Point,
+): TriggerDef[] {
+  const camp = campArea(plan.camp);
+  // A hunt has to follow someone who is moving, and an attack order only names an area. So the
+  // field is split into nine, and while the hunt is on the order is renewed for whichever part
+  // the protagonist is in.
+  const hunt = Array.from({ length: 9 }, (_, i): TriggerDef => {
+    const area = { x: (i % 3) * 24, y: Math.floor(i / 3) * 24, w: 24, h: 24 };
+    return {
+      id: `hunt-${i + 1}`, armed: false, loop: true,
+      conditions: [
+        { kind: 'timerSeconds', seconds: 10 },
+        { kind: 'entitiesInArea', player: 1, defIds: [source.hero], area, atLeast: 1 },
+      ],
+      effects: [{ kind: 'aiAttackNow', player: 2, targetArea: area }],
+    };
+  });
+  const attack = (strike: NonNullable<PlanEvent['strike']>): TriggerEffect[] => (strike === 'hunt'
+    ? hunt.map((trigger) => ({ kind: 'armTrigger', triggerId: trigger.id }))
+    : [{ kind: 'aiAttackNow', player: 2, targetArea: strike === 'camp' ? camp : strike }]);
+  const target = plan.fort?.find(([, , , ref]) => ref === 'campaign-target');
+  const inSight = plan.goal ?? campArea(target ? [target[1], target[2]] : plan.foes[0].at);
 
-const eliteUniqueUnit: Record<string, string> = {
-  scots: 'eliteHighlandRaider', english: 'eliteLongbowman', norse: 'eliteHousecarl',
-  french: 'eliteChevalier', mongols: 'eliteMangudai', byzantines: 'eliteCataphract',
-  saracens: 'eliteMamluk',
-};
-
-const armyLine = (
-  def: string,
-  player: number,
-  startX: number,
-  startY: number,
-  count: number,
-  refPrefix?: string,
-): ScenarioEntity[] => Array.from({ length: count }, (_, index) => ({
-  def,
-  player,
-  x: startX + (index % 6),
-  y: startY + Math.floor(index / 6),
-  ...(refPrefix ? { ref: `${refPrefix}-${index + 1}` } : {}),
-}));
-
-const humanArmy = (source: CampaignSource, kind: MissionKind): ScenarioEntity[] => [
-  { def: source.hero, player: 1, x: 12, y: 57, ref: 'protagonist' },
-  // Legendary chapters begin in the Imperial Age, so the protagonist's compact
-  // company uses the upgraded lines a player would field at that point. The old
-  // Castle-Age mix was erased by several 26-unit opposition matchups.
-  ...armyLine(eliteUniqueUnit[source.civ], 1, 14, 57, 12),
-  ...armyLine(
-    source.civ === 'mongols' ? 'lightCavalry' : 'pikeman',
-    1,
-    13,
-    60,
-    source.civ === 'english' ? 16 : 10,
-  ),
-  ...armyLine(source.civ === 'english' ? 'eliteLongbowman' : 'arbalester', 1, 14, 62, 10),
-  ...(['siege', 'defend'].includes(kind) ? armyLine('trebuchet', 1, 10, 61, 2) : []),
-];
-
-const enemyArmy = (source: CampaignSource): ScenarioEntity[] => [
-  // Ten French heavy cavalry overwhelm even an upgraded longbow formation before
-  // its pikeman screen can trade. Retain the shock-cavalry identity without making
-  // Henry's field battles a forced hero sacrifice.
-  ...armyLine(uniqueUnit[source.enemyCiv], 2, 42, 31, source.enemyCiv === 'french' ? 4 : 10, 'enemy'),
-  ...armyLine('pikeman', 2, 43, 34, 6, 'enemy-pike'),
-  ...armyLine(source.enemyCiv === 'english' ? 'longbowman' : 'crossbowman', 2, 44, 36, 6, 'enemy-bow'),
-  ...armyLine('knight', 2, 43, 38, 4, 'enemy-horse'),
-];
-
-const enemyRefsFor = (source: CampaignSource) => [
-  ...Array.from({ length: source.enemyCiv === 'french' ? 4 : 10 }, (_, i) => `enemy-${i + 1}`),
-  ...Array.from({ length: 6 }, (_, i) => `enemy-pike-${i + 1}`),
-  ...Array.from({ length: 6 }, (_, i) => `enemy-bow-${i + 1}`),
-  ...Array.from({ length: 4 }, (_, i) => `enemy-horse-${i + 1}`),
-];
-
-const humanBase = (source: CampaignSource): ScenarioEntity[] => [
-  { def: 'townCenter', player: 1, x: 8, y: 49, ref: 'home' },
-  { def: 'castle', player: 1, x: 18, y: 49, ref: 'stronghold' },
-  { def: 'barracks', player: 1, x: 7, y: 64 },
-  { def: 'archeryRange', player: 1, x: 12, y: 64 },
-  { def: 'stable', player: 1, x: 19, y: 64 },
-  ...armyLine('villager', 1, 9, 54, 6),
-  ...humanArmy(source, 'defend'),
-];
-
-const enemyFort = (source: CampaignSource): ScenarioEntity[] => [
-  { def: 'castle', player: 2, x: 54, y: 9, ref: 'campaign-target' },
-  { def: 'townCenter', player: 2, x: 47, y: 17 },
-  { def: 'barracks', player: 2, x: 62, y: 18 },
-  { def: 'guardTower', player: 2, x: 47, y: 9 },
-  { def: 'guardTower', player: 2, x: 64, y: 9 },
-  ...armyLine(uniqueUnit[source.enemyCiv], 2, 48, 23, 8, 'garrison'),
-];
-
-function triggersFor(source: CampaignSource, chapter: ChapterSource): TriggerDef[] {
-  const objectiveId = 'primary';
   const intro: TriggerDef = {
     id: 'intro',
     conditions: [{ kind: 'always' }],
     effects: [
       { kind: 'message', speaker: 'Chronicle', text: chapter.opening },
-      { kind: 'objectiveAdd', id: objectiveId, text: chapter.objective },
-      { kind: 'revealArea', player: 1, area: PLAYER_AREA },
+      { kind: 'objectiveAdd', id: 'primary', text: chapter.objective },
+      ...(plan.halt ? [{ kind: 'objectiveAdd' as const, id: 'halt', text: plan.halt.text }] : []),
+      ...(plan.escort ? [{ kind: 'objectiveAdd' as const, id: 'escort', text: plan.escort.text }] : []),
+      { kind: 'revealArea', player: 1, area: camp },
     ],
   };
-  const turningPoint: TriggerDef = {
-    id: 'turning-point',
-    conditions: [{ kind: 'timerSeconds', seconds: chapter.kind === 'journey' ? 20 : 35 }],
-    effects: [
-      { kind: 'message', speaker: 'Chronicle', text: chapter.turningPoint },
-      { kind: 'revealArea', player: 1, area: chapter.kind === 'defend' ? PLAYER_AREA : ENEMY_AREA },
-      ...(!['journey', 'defend', 'siege'].includes(chapter.kind)
-        ? [{ kind: 'aiAttackNow' as const, player: 2, targetArea: PLAYER_AREA }]
-        : []),
-    ],
-  };
+  const spoken: TriggerDef[] = [
+    {
+      id: 'turning-point',
+      // At the walls of Paris the turning point is the wound itself, not a clock.
+      conditions: [plan.returns
+        ? { kind: 'triggerFired', triggerId: 'reached-goal' }
+        : { kind: 'timerSeconds', seconds: plan.turn ?? 35 }],
+      effects: [
+        { kind: 'message', speaker: 'Chronicle', text: chapter.turningPoint },
+        { kind: 'revealArea', player: 1, area: inSight },
+      ],
+    },
+    ...chapter.beats.map((beat, i): TriggerDef => ({
+      id: `beat-${i + 1}`,
+      conditions: [{ kind: 'timerSeconds', seconds: beat.at }],
+      effects: [{ kind: 'message', speaker: beat.speaker, text: beat.text }],
+    })),
+  ];
 
-  const beats: TriggerDef[] = chapter.beats.map((beat, index) => ({
-    id: `beat-${index + 1}`,
-    conditions: [{ kind: 'timerSeconds', seconds: beat.at }],
-    effects: [{ kind: 'message', speaker: beat.speaker, text: beat.text }],
+  const events = plan.events.map((event): TriggerDef => ({
+    id: event.id,
+    conditions: [event.enter
+      ? { kind: 'entitiesInArea', player: 1, area: event.enter, atLeast: 1 }
+      : { kind: 'timerSeconds', seconds: event.at ?? 0 }],
+    effects: [
+      ...(event.foes || event.allies ? [{
+        kind: 'spawn' as const,
+        entities: [...deployAll(event.foes ?? [], 2, event.id), ...deployAll(event.allies ?? [], 1)],
+      }] : []),
+      ...(event.submits ? [{
+        kind: 'changeOwner' as const,
+        refs: [
+          ...enemyRefs(plan).slice(0, event.submits),
+          ...(plan.fort ?? []).flatMap(([, , , ref]) => (ref ? [ref] : [])),
+        ],
+        toPlayer: 1,
+      }] : []),
+      { kind: 'playSting', sting: event.foes ? 'alert' : 'horn' },
+      { kind: 'message', speaker: event.speaker, text: event.text },
+      ...(event.strike ? attack(event.strike) : []),
+    ],
   }));
 
-  let victory: TriggerDef;
+  // The opposition goes over to the attack once, then renews it until the chapter ends, so
+  // no chapter can settle into a stalemate that neither side is able to finish.
+  const renewed: TriggerEffect[] = [
+    ...(plan.pressure.party
+      ? [{ kind: 'spawn' as const, entities: deploy(plan.pressure.party, 2) }] : []),
+    ...attack(plan.pressure.strike ?? 'camp'),
+  ];
+  const pressure: TriggerDef[] = [
+    {
+      id: 'pressure',
+      conditions: [{ kind: 'timerSeconds', seconds: plan.pressure.from }],
+      effects: [
+        { kind: 'playSting', sting: 'horn' }, ...renewed, { kind: 'armTrigger', triggerId: 'pressure-renewed' },
+        { kind: 'armTrigger', triggerId: 'pressure-mounts' },
+      ],
+    },
+    {
+      id: 'pressure-mounts', armed: false,
+      conditions: [{ kind: 'timerSeconds', seconds: MOUNTS_AFTER }],
+      effects: [
+        {
+          kind: 'message', speaker: 'Chronicle',
+          text: 'The enemy has had time to gather, and every party that comes now is larger than the last. Finish this.',
+        },
+        { kind: 'armTrigger', triggerId: 'pressure-mounting' },
+      ],
+    },
+    {
+      id: 'pressure-mounting', armed: false, loop: true,
+      conditions: [{ kind: 'timerSeconds', seconds: plan.pressure.every }],
+      effects: [{ kind: 'spawn', entities: deploy(mountingParty(plan), 2) }, ...attack(plan.pressure.strike ?? 'camp')],
+    },
+    {
+      id: 'pressure-renewed', armed: false, loop: true,
+      conditions: [{ kind: 'timerSeconds', seconds: plan.pressure.every }],
+      effects: renewed,
+    },
+  ];
+
+  const win = (id: string, conditions: Condition[], completes: string[], text = chapter.ending): TriggerDef => ({
+    id,
+    conditions,
+    effects: [
+      ...completes.map((objective) => ({ kind: 'objectiveComplete' as const, id: objective })),
+      { kind: 'playSting', sting: 'victory' },
+      { kind: 'message', speaker: 'Chronicle', text },
+      { kind: 'victory' },
+    ],
+  });
+  const heroIn = (area: Rect): Condition => (
+    { kind: 'entitiesInArea', player: 1, defIds: [source.hero], area, atLeast: 1 }
+  );
+  const allFoes = [...enemyRefs(plan), ...plan.events.flatMap(eventRefs)];
+
+  // Everything that ends the chapter, in priority order: the first to fire is final.
+  const endings: TriggerDef[] = [];
   switch (chapter.kind) {
     case 'journey':
-    case 'retreat':
-      victory = {
-        id: 'victory',
-        conditions: [{
-          kind: 'entitiesInArea', player: 1, defIds: [source.hero], area: GOAL_AREA, atLeast: 1,
-        }],
-        effects: [
-          { kind: 'objectiveComplete', id: objectiveId },
-          { kind: 'playSting', sting: 'victory' },
-          { kind: 'message', speaker: 'Chronicle', text: chapter.ending },
-          { kind: 'victory' },
-        ],
-      };
+    case 'retreat': {
+      const goal = plan.goal!;
+      if (plan.returns) {
+        endings.push({
+          id: 'reached-goal', conditions: [heroIn(goal)], effects: [
+            { kind: 'objectiveComplete', id: 'primary' },
+            { kind: 'playSting', sting: 'horn' },
+            { kind: 'message', speaker: 'Chronicle', text: plan.returns.said },
+            { kind: 'objectiveAdd', id: 'withdraw', text: plan.returns.text },
+          ],
+        }, win('victory', [heroIn(camp), { kind: 'triggerFired', triggerId: 'reached-goal' }], ['withdraw']));
+      } else {
+        const escort = plan.escort!;
+        if (plan.halt) {
+          const { at, rest, said, done } = plan.halt;
+          endings.push({
+            id: 'halt-reached', conditions: [heroIn(at)], effects: [
+              { kind: 'message', speaker: 'Chronicle', text: said },
+              { kind: 'armTrigger', triggerId: 'halt-held' },
+            ],
+          }, {
+            id: 'halt-held', armed: false,
+            conditions: [heroIn(at), { kind: 'timerSeconds', seconds: rest }],
+            effects: [
+              { kind: 'objectiveComplete', id: 'halt' },
+              { kind: 'playSting', sting: 'horn' },
+              { kind: 'message', speaker: 'Chronicle', text: done },
+              { kind: 'revealArea', player: 1, area: goal },
+            ],
+          });
+        }
+        endings.push(win('victory', [
+          heroIn(goal),
+          { kind: 'entitiesInArea', player: 1, defIds: escort.defs, area: goal, atLeast: escort.need },
+          ...(plan.halt ? [{ kind: 'triggerFired' as const, triggerId: 'halt-held' }] : []),
+        ], ['primary', 'escort']));
+      }
       break;
+    }
     case 'battle':
-      victory = {
-        id: 'victory', conditions: [{ kind: 'refsDestroyed', refs: enemyRefsFor(source), all: true }], effects: [
-          { kind: 'objectiveComplete', id: objectiveId },
-          { kind: 'playSting', sting: 'victory' },
-          { kind: 'message', speaker: 'Chronicle', text: chapter.ending },
-          { kind: 'victory' },
+      endings.push({
+        id: 'host-beaten', conditions: [{ kind: 'refsDestroyed', refs: allFoes, all: true }], effects: [
+          { kind: 'objectiveComplete', id: 'primary' },
+          { kind: 'playSting', sting: 'horn' },
+          { kind: 'objectiveAdd', id: 'field', text: plan.field! },
+          { kind: 'message', speaker: 'Chronicle', text: 'Their line is gone. Bring the army forward and take the ground they held.' },
+          { kind: 'revealArea', player: 1, area: enemyGround(plan) },
         ],
-      };
+      }, win('victory', [
+        { kind: 'entitiesInArea', player: 1, area: enemyGround(plan), atLeast: 5 },
+        { kind: 'triggerFired', triggerId: 'host-beaten' },
+      ], ['field']));
       break;
     case 'siege':
-      victory = {
-        id: 'victory', conditions: [{ kind: 'refDestroyed', ref: 'campaign-target' }], effects: [
-          { kind: 'objectiveComplete', id: objectiveId },
-          { kind: 'playSting', sting: 'victory' },
-          { kind: 'message', speaker: 'Chronicle', text: chapter.ending },
-          { kind: 'victory' },
-        ],
-      };
+      endings.push(win('victory', [{ kind: 'refDestroyed', ref: 'campaign-target' }], ['primary']));
       break;
     case 'defend':
-      victory = {
-        id: 'victory', conditions: [{ kind: 'timerSeconds', seconds: 210 }], effects: [
-          { kind: 'objectiveComplete', id: objectiveId },
-          { kind: 'playSting', sting: 'victory' },
-          { kind: 'message', speaker: 'Chronicle', text: chapter.ending },
-          { kind: 'victory' },
-        ],
-      };
+      endings.push(win('victory', [{ kind: 'timerSeconds', seconds: plan.hold! }], ['primary']));
       break;
     case 'lastStand':
-      victory = {
-        id: 'victory', conditions: [
-          { kind: 'refDestroyed', ref: 'protagonist' },
-          { kind: 'triggerFired', triggerId: 'turning-point' },
-        ], effects: [
-          { kind: 'objectiveComplete', id: objectiveId },
-          { kind: 'playSting', sting: 'victory' },
-          { kind: 'message', speaker: 'Chronicle', text: chapter.ending },
-          { kind: 'victory' },
-        ],
-      };
+      endings.push(
+        win('victory', [
+          { kind: 'refDestroyed', ref: 'protagonist' }, { kind: 'triggerFired', triggerId: 'ring-stood' },
+        ], ['primary']),
+        win('host-broken', [{ kind: 'refsDestroyed', refs: allFoes, all: true }], ['primary'], plan.stood),
+        win('nightfall', [{ kind: 'timerSeconds', seconds: plan.hold! }], ['primary'], plan.stood),
+        { id: 'ring-stood', conditions: [{ kind: 'timerSeconds', seconds: plan.standFor! }], effects: [] },
+      );
       break;
   }
 
-  const out = [intro, turningPoint, ...beats];
-  if (chapter.kind === 'defend') {
-    out.push({
-      id: 'first-assault', conditions: [{ kind: 'timerSeconds', seconds: 12 }], effects: [
-        { kind: 'playSting', sting: 'horn' },
-        { kind: 'aiAttackNow', player: 2, targetArea: PLAYER_AREA },
-      ],
-    });
-    out.push({
-      id: 'reinforcements', conditions: [{ kind: 'timerSeconds', seconds: 100 }], effects: [
+  const name = heroName(source);
+  const secondChance = isEarly(index) && chapter.kind !== 'lastStand';
+  if (secondChance) {
+    endings.push({
+      id: 'hero-wounded', conditions: [{ kind: 'refDestroyed', ref: 'protagonist' }], effects: [
         { kind: 'spawn', entities: [
-          ...armyLine(uniqueUnit[source.enemyCiv], 2, 55, 6, 10),
-          ...armyLine('knight', 2, 56, 8, 6),
+          { def: source.hero, player: 1, x: hero[0], y: hero[1], ref: 'protagonist-2', hp: 140 },
         ] },
         { kind: 'playSting', sting: 'alert' },
-        { kind: 'aiAttackNow', player: 2, targetArea: PLAYER_AREA },
+        {
+          kind: 'message', speaker: 'Chronicle',
+          text: `${name} is struck down, and the guard carries them out of the press alive. They are back where the day began, badly wounded. They will not survive that twice.`,
+        },
+        { kind: 'panCamera', x: hero[0], y: hero[1] },
       ],
     });
   }
-  if (chapter.kind === 'lastStand') {
-    out.push({
-      id: 'overwhelming-host', conditions: [{ kind: 'timerSeconds', seconds: 50 }], effects: [
-        { kind: 'spawn', entities: [
-          ...armyLine(uniqueUnit[source.enemyCiv], 2, 54, 6, 18),
-          ...armyLine('knight', 2, 55, 10, 12),
-        ] },
-        { kind: 'playSting', sting: 'horn' },
-        { kind: 'aiAttackNow', player: 2, targetArea: PLAYER_AREA },
-      ],
-    });
-  }
-  out.push(victory);
-  if (chapter.kind !== 'lastStand') {
-    out.push({
-      id: 'hero-falls', conditions: [{ kind: 'refDestroyed', ref: 'protagonist' }], effects: [
-        { kind: 'defeat', reason: `${source.title.split(' — ')[0]} has fallen before the chapter is complete.` },
-      ],
-    });
-  }
-  return out;
-}
+  endings.push({
+    id: 'hero-falls',
+    conditions: [{ kind: 'refDestroyed', ref: secondChance ? 'protagonist-2' : 'protagonist' }],
+    effects: [{
+      kind: 'defeat',
+      reason: chapter.kind === 'lastStand'
+        ? `${name} fell too soon. The ring has to stand longer than that.`
+        : `${name} has fallen before the chapter is complete.`,
+    }],
+  });
 
-function chapterEntities(source: CampaignSource, chapter: ChapterSource): ScenarioEntity[] {
-  switch (chapter.kind) {
-    case 'journey': return humanArmy(source, chapter.kind);
-    case 'retreat': return [...humanArmy(source, chapter.kind), ...enemyArmy(source)];
-    case 'battle': return [...humanArmy(source, chapter.kind), ...enemyArmy(source)];
-    case 'lastStand': return [...humanArmy(source, chapter.kind), ...enemyArmy(source)];
-    case 'siege': return [...humanArmy(source, chapter.kind), ...enemyFort(source)];
-    case 'defend': return [...humanBase(source), ...enemyArmy(source)];
+  // Reinforcements still on the road are hope, so losing the army only counts once they have come.
+  const helpHasCome = plan.events.filter((event) => event.allies || event.submits)
+    .map((event): Condition => ({ kind: 'triggerFired', triggerId: event.id }));
+  if (plan.escort) {
+    endings.push({
+      id: 'escort-lost',
+      conditions: [
+        { kind: 'ownedAtMost', player: 1, defIds: plan.escort.defs, atMost: plan.escort.need - 1 }, ...helpHasCome,
+      ],
+      effects: [
+        { kind: 'objectiveFail', id: 'escort' },
+        { kind: 'defeat', reason: `Too few are left to follow ${name}.` },
+      ],
+    });
+  } else if (['battle', 'siege'].includes(chapter.kind)) {
+    const fielded = [plan.army, ...(plan.detachments ?? []).map((party) => party.units),
+      ...plan.events.flatMap((event) => (event.allies ?? []).map((party) => party.units))];
+    endings.push({
+      id: 'army-lost',
+      conditions: [
+        {
+          kind: 'ownedAtMost', player: 1, atMost: 0,
+          defIds: [...new Set(fielded.flatMap((units) => units.map(([def]) => def)))],
+        },
+        ...helpHasCome,
+      ],
+      effects: [{ kind: 'defeat', reason: `${name} has no army left to command.` }],
+    });
   }
+  if (chapter.kind === 'defend') {
+    endings.push({
+      id: 'camp-lost', conditions: [{ kind: 'refDestroyed', ref: 'home' }], effects: [
+        { kind: 'defeat', reason: 'The town centre has fallen, and there is nothing left to defend.' },
+      ],
+    });
+  }
+  const hunted = [plan.pressure, ...plan.events].some(({ strike }) => strike === 'hunt');
+  return [intro, ...spoken, ...events, ...pressure, ...(hunted ? hunt : []), ...endings];
 }
 
 function makeChapter(source: CampaignSource, chapter: ChapterSource, index: number): ScenarioDef {
+  const plan = chapterPlans[chapter.id];
+  const { map, entities, hero } = deployChapter(source, plan);
   return {
     id: chapter.id,
     campaign: source.id,
@@ -425,10 +522,10 @@ function makeChapter(source: CampaignSource, chapter: ChapterSource, index: numb
       number: index + 1,
       date: chapter.date,
       location: chapter.location,
-      estimatedMinutes: chapter.kind === 'defend' ? '10–15 min' : '8–12 min',
+      estimatedMinutes: plan.minutes,
       image: `/campaign/${source.id}/cover.webp`,
       imageAlt: source.imageAlt,
-      difficulty: chapter.difficulty ?? MISSION_DIFFICULTY[chapter.kind],
+      difficulty: chapter.difficulty ?? difficultyFor(chapter.kind, index),
     },
     story: {
       stakes: chapter.stakes,
@@ -441,12 +538,18 @@ function makeChapter(source: CampaignSource, chapter: ChapterSource, index: numb
     },
     briefing: {
       history: chapter.history,
-      objectives: [chapter.objective],
-      hints: chapter.hints ?? [
-        'Keep the named protagonist alive unless the chapter is explicitly a last stand.',
-        chapter.kind === 'siege'
-          ? 'Screen the siege engines with infantry; the stronghold is the objective.'
-          : 'Use the terrain and keep ranged troops behind a protected front line.',
+      objectives: [
+        ...(plan.halt ? [plan.halt.text] : []),
+        chapter.objective,
+        ...(plan.field ? [plan.field] : []),
+        ...(plan.escort ? [plan.escort.text] : []),
+        ...(plan.returns ? [plan.returns.text] : []),
+      ],
+      hints: [
+        ...(chapter.hints ?? [KIND_HINT[chapter.kind]]),
+        ...(chapter.kind === 'lastStand' ? [] : [isEarly(index)
+          ? `If ${heroName(source)} is struck down, the guard carries them back to where you began, wounded. It happens only once.`
+          : `Keep ${heroName(source)} behind the line: if they fall, the chapter is lost.`]),
       ],
     },
     players: [
@@ -456,18 +559,17 @@ function makeChapter(source: CampaignSource, chapter: ChapterSource, index: numb
         popCap: 120,
       },
       {
-        name: 'Historical Opposition', civ: source.enemyCiv, team: 2, isHuman: false,
+        name: 'Historical Opposition', civ: plan.foeCiv ?? source.enemyCiv, team: 2, isHuman: false,
         color: 1, age: 'imperial', resources: { food: 1000, wood: 1000, gold: 1000, stone: 500 },
-        // The aggressive controller stages and reissues the historical opposition
-        // as a formation. A passive controller followed by aiAttackNow instead
-        // commits the entire host in a single hero-seeking pulse.
-        aiProfile: 'aggressive', popCap: 140,
+        // Holds its ground and repels what comes near; the plan's events and pressure
+        // decide when it goes over to the attack.
+        aiProfile: 'defender', popCap: 140,
       },
     ],
-    map: historicalMap(source.climate),
-    entities: chapterEntities(source, chapter),
-    triggers: triggersFor(source, chapter),
-    startCamera: { x: 16, y: 58 },
+    map,
+    entities,
+    triggers: triggersFor(source, chapter, plan, index, hero),
+    startCamera: { x: plan.camp[0] + 2, y: plan.camp[1] + 2 },
     maxAge: 'imperial',
   };
 }
@@ -597,7 +699,7 @@ const henrySource: CampaignSource = {
       opening: 'Saint Crispin’s Day. The road to Calais is blocked, and the wet field leaves no clean retreat.',
       turningPoint: 'The French line presses into the narrowing ground. Hold the centre while the longbows work from the flanks.',
       ending: 'The French host breaks. Agincourt secures Henry’s escape and transforms his claim into a European fact.',
-      hints: ['Longbowmen are the core of this army; keep them behind infantry.', 'Do not chase cavalry into isolation across the river.'],
+      hints: ['Longbowmen are the core of this army; keep them behind infantry.', 'Do not chase cavalry into the woods on either flank.'],
     },
     {
       id: 'henry-04-normandy', title: 'Normandy Returns', act: 'Act II — Normandy Reclaimed',
@@ -643,7 +745,7 @@ const henrySource: CampaignSource = {
       opening: 'Burgundian envoys have opened the road to Troyes. This chapter is won by arrival, not conquest.',
       turningPoint: 'The council waits beyond the river. Keep the royal party together and continue to the city.',
       ending: 'The Treaty of Troyes names Henry heir to France. He dies in 1422 before Charles VI, leaving two kingdoms and an unfinished war to an infant son.',
-      hints: ['This is a narrative journey; reach the marked northern district with Henry.', 'No enemy host bars the treaty road.'],
+      hints: ['Troyes is reached by riding, not by conquest, but not everyone wants this treaty signed.', 'Send the cavalry ahead at the woods and the bridge, and keep Henry with the longbowmen.'],
     },
   ],
 };
@@ -790,7 +892,7 @@ const hardradaSource: CampaignSource = {
       opening: 'The English king has arrived from the south with shocking speed. Much of the Norse armour is still at the ships.',
       turningPoint: 'The shield wall is surrounded. Eystein’s exhausted reinforcements are coming, but the battle has become a last stand.',
       ending: 'Harald falls at Stamford Bridge. The Norwegian invasion ends, and the age of the great Viking invasions closes with him.',
-      hints: ['This is a historically doomed last stand; Harald’s fall completes the chapter.', 'Hold formation as long as possible before the larger host arrives.'],
+      hints: ['History dooms this stand. Hold the ring until Godwinson has to commit everything, and Harald’s fall is the saga’s ending rather than a defeat.', 'Keep Harald inside the ring, and bring the reserve in from the ships to him.'],
     },
   ],
 };
@@ -925,7 +1027,7 @@ const joanSource: CampaignSource = {
       opening: 'Paris is defended and the king’s commitment is uncertain. Joan leads the assault toward Saint-Honoré.',
       turningPoint: 'Joan is wounded at the ditch and the attack has lost momentum. Preserve the army; Paris will not fall today.',
       ending: 'The assault fails and Charles orders a withdrawal. The coronation campaign’s momentum is spent.',
-      hints: ['History requires a failed assault: reach the northern gate district to complete the chapter.', 'Keep Joan screened from longbow fire.'],
+      hints: ['History requires a failed assault: reach the gate, then bring Joan back to camp alive.', 'Keep Joan screened from longbow fire.'],
     },
     {
       id: 'joan-06-compiegne', title: 'The Closed Gate', act: 'Act III — Paris and Compiègne',
@@ -941,7 +1043,7 @@ const joanSource: CampaignSource = {
       opening: 'Burgundian troops close on Compiègne. Joan rides out in a sortie to protect the town.',
       turningPoint: 'The sortie is being forced back and the gate is closing. Joan refuses to leave before the rearguard.',
       ending: 'Joan is captured outside Compiègne. She is executed at Rouen in 1431; the judgment is annulled twenty-five years later.',
-      hints: ['This chapter ends in Joan’s historical capture; her fall completes the campaign.', 'Protect the rearguard as long as possible.'],
+      hints: ['History ends this day in Joan’s capture. Hold until the English reach the causeway, and her fall completes the campaign.', 'Keep Joan inside the rearguard, and turn the cavalry on each new party as it arrives.'],
     },
   ],
 };
@@ -1203,7 +1305,7 @@ const alexiosSource: CampaignSource = {
       opening: 'Western armies are gathering outside the richest city they have ever seen. They are guests, allies, and a danger at the same time.',
       turningPoint: 'The main princes are taking oaths and their contingents are crossing the Bosporus. Hold order until the last camps move east.',
       ending: 'The armies cross into Asia. Alexios has survived their arrival and bound their leaders, however imperfectly, to imperial claims.',
-      hints: ['Defend the imperial district for 210 seconds.', 'The attackers represent disorderly detachments, not the whole crusading host.'],
+      hints: ['Meet each host on the western road before it reaches the houses, and kill the rams first.', 'The attackers represent disorderly detachments, not the whole crusading host.'],
     },
     {
       id: 'alexios-05-nicaea', title: 'Nicaea Returns', act: 'Act III — Recovery in Anatolia',
@@ -1319,7 +1421,7 @@ const saladinSource: CampaignSource = {
       opening: 'Nur al-Din is dead and Syria is divided. Damascus has invited Saladin to enter as protector.',
       turningPoint: 'The city’s gates are open. Keep discipline and approach as an ally, not a besieger.',
       ending: 'Damascus receives Saladin without a siege. The longer struggle to unite Egypt and Syria has begun.',
-      hints: ['This is a peaceful historical arrival; reach the northern city district with Saladin.', 'Do not waste time attacking structures.'],
+      hints: ['Damascus will open its gates; the raiders on the road will not.', 'Let the Mamluks ride ahead and keep Saladin with the archers.'],
     },
     {
       id: 'saladin-03-montgisard', title: 'The Lesson of Montgisard', act: 'Act II — Defeat and Victory',
@@ -1381,7 +1483,7 @@ const saladinSource: CampaignSource = {
       opening: 'Richard’s disciplined column has won at Arsuf and holds the coast. Jerusalem remains inland, beyond his secure reach.',
       turningPoint: 'Neither army can force the final decision it wants. Hold the road while envoys move between Jaffa and the sultan’s camp.',
       ending: 'The 1192 truce leaves Jerusalem with Saladin and a Frankish state on the coast. Saladin dies the following year, his union already under strain but his central achievement intact.',
-      hints: ['Defend for 210 seconds while the diplomatic ending develops.', 'Do not pursue Richard’s heavy troops beyond supporting range.'],
+      hints: ['The envoys need time: hold the town centre until they return, and replace losses from the barracks and stable.', 'Do not pursue Richard’s heavy troops beyond supporting range.'],
     },
   ],
 };

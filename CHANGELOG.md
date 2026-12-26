@@ -7,6 +7,20 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 ### Fixed
 
 - Unexplored land and the void beyond the map look the same, without a green line along the border.
+- **The first campaign chapters no longer end in half a minute.** Several opening chapters were
+  lost in twenty to thirty seconds if you selected everyone and attacked. Early enemy lines are
+  now smaller and arrive later, and in the first three chapters of each campaign (the first four
+  for William Wallace) a hero who falls is carried back wounded once. A second fall still loses
+  the chapter, and last stands still end with the hero.
+- **Every chapter can now be won and lost.** Last stands no longer run on forever after you beat
+  the attackers, Wallace's camp chapters can be lost, and walking straight to the ford in the
+  first chapter also completes the shepherd's clearing.
+- Chapter cards now show times taken from complete playthroughs instead of guesses. Many are a few
+  minutes long, and a few of Wallace's economy chapters are longer than the card used to say.
+- Villagers who begin a chapter standing in their fields or beside the trees now start working at
+  once. In four Wallace chapters they stood idle until told.
+- Computer soldiers who reach their base while you are already attacking it now join the defence.
+  They used to stand still until you changed who was in front.
 - Clicking a unit on its body or head selects that unit, not the building behind it.
 - The arrow to an off-screen objective stands beside the selection and objectives panels, never on or
   under them.
@@ -115,6 +129,11 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Added
 
+- **Thirty-six campaign chapters with their own battlefields.** The Henry V, Hardrada, Joan of Arc,
+  Chinggis Khan, Alexios, and Saladin chapters used to share a handful of maps and armies. Each now
+  has its own ground, starting force, and mid-mission turn drawn from its story. Journeys meet
+  ambushes on the road, field battles end by taking the enemy's ground, and holding a camp needs
+  you to defend it: leaving the game alone no longer wins.
 - **Learn to play.** New players are offered the first Wallace chapter as the main title action.
   Practice starts on Beginner until the first win, and a finished practice match offers Play again
   and, after a defeat, an easier opponent.
