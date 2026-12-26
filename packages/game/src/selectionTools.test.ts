@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { FP, GAIA, type Entity, type EntityId, type GameState, type PlayerId } from '@bf/sim/types';
 import {
-  centroidTile, hasOwnedCompletedBuilding, idleUnits, isIdleOwnUnit, isTownBellSeeking, liveGroupIds,
+  allMilitaryIds, centroidTile, extendSelection, hasOwnedCompletedBuilding, idleUnits, isIdleOwnUnit, isTownBellSeeking, liveGroupIds,
   nextOwnedCompletedBuilding, sameIdSet,
   selectionTypeCounts,
 } from './selectionTools';
@@ -157,5 +157,41 @@ describe('centroidTile', () => {
     const b = ent({ x: 4 * FP, y: 8 * FP });
     expect(centroidTile([a, b], FP)).toEqual({ x: 3, y: 6 });
     expect(centroidTile([], FP)).toBeNull();
+  });
+});
+
+describe('allMilitaryIds', () => {
+  it('takes busy and idle fighters, but no workers, animals, enemies or garrisoned units', () => {
+    const idle = ent({ defId: 'militia' });
+    const busy = ent({ defId: 'archer', activity: 'moving' });
+    const state = stateWith([
+      idle, busy, ent({}), ent({ defId: 'sheep' }), ent({ defId: 'militia', player: 2 as PlayerId }),
+      ent({ defId: 'militia', garrisonedIn: 1 as EntityId }), ent({ defId: 'militia', hp: 0 }),
+      ent({ defId: 'barracks', kind: 'building' }),
+    ]);
+    expect(allMilitaryIds(state, HUMAN)).toEqual([idle.id, busy.id]);
+  });
+});
+
+describe('extendSelection', () => {
+  const a = ent({});
+  const b = ent({});
+  const c = ent({});
+
+  it('adds a box to the selection without dropping anybody', () => {
+    expect(extendSelection([a, b], [b, c], HUMAN)).toEqual([a.id, b.id, c.id]);
+  });
+
+  it('takes a unit back out when it is shift-clicked again', () => {
+    expect(extendSelection([a, b], [b], HUMAN, true)).toEqual([a.id]);
+    expect(extendSelection([a, b], [c], HUMAN, true)).toEqual([a.id, b.id, c.id]);
+  });
+
+  it('never mixes units with buildings or with somebody else', () => {
+    const house = ent({ kind: 'building', defId: 'house' });
+    const enemy = ent({ player: 2 as PlayerId });
+    expect(extendSelection([a], [house], HUMAN, true)).toEqual([house.id]);
+    expect(extendSelection([a], [enemy], HUMAN, true)).toEqual([enemy.id]);
+    expect(extendSelection([enemy], [a], HUMAN, true)).toEqual([a.id]);
   });
 });

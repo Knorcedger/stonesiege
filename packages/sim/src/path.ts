@@ -1,5 +1,5 @@
-// Tile pathfinding. One search serves a whole command group: we run a budgeted Dijkstra
-// flood FROM the goal outward (8-dir, no cutting corners past blocked diagonals) until
+// Tile pathfinding. One search serves a whole command group: we run a budgeted, aimed (A*)
+// flood FROM the goal toward the units (8-dir, no cutting corners past blocked diagonals) until
 // every requesting unit's start tile is settled, then each unit's path is read off the
 // parent pointers. Searches carry over across ticks (per-tick expansion budget) and are
 // processed FIFO, so a huge command never stalls the sim.
@@ -85,6 +85,26 @@ export interface GroupSearch {
   /** start tile -> unit ids still waiting on this search */
   waitingByTile: Map<number, EntityId[]>;
   waitingCount: number;
+  /** Tile box around every start, fixed at creation: [x0, y0, x1, y1]. null = undirected (old saves). */
+  aim: readonly number[] | null;
+}
+
+/** Tie-break room below each path cost in a heap key; above any octile distance on our maps. */
+const AIM_SCALE = 1 << 14;
+
+/**
+ * Heap key steering a search toward its waiting units: path cost plus the octile distance
+ * still to go to their box, preferring the tile nearer the box on ties. That distance never
+ * overestimates and never drops by more than a step costs, so settled tiles still hold their
+ * shortest route; the search just stops flooding the far side of the map.
+ */
+function searchKey(s: GroupSearch, cost: number, x: number, y: number): number {
+  if (!s.aim) return cost;
+  const [x0, y0, x1, y1] = s.aim;
+  const dx = Math.max(x0 - x, 0, x - x1);
+  const dy = Math.max(y0 - y, 0, y - y1);
+  const left = COST_STRAIGHT * Math.max(dx, dy) + (COST_DIAGONAL - COST_STRAIGHT) * Math.min(dx, dy);
+  return (cost + left) * AIM_SCALE + left;
 }
 
 /**
@@ -106,6 +126,8 @@ export interface GroupSearchSnapshot {
   heapTile: number[];
   /** [start tile, waiting unit ids][] in insertion order. */
   waiting: Array<[number, EntityId[]]>;
+  /** Absent in saves written before searches were aimed; those finish undirected. */
+  aim?: number[];
 }
 
 export function snapshotSearches(state: SimState): GroupSearchSnapshot[] {
@@ -118,6 +140,7 @@ export function snapshotSearches(state: SimState): GroupSearchSnapshot[] {
     parent: Array.from(s.parent),
     ...s.open.snapshot(),
     waiting: [...s.waitingByTile].map(([tile, ids]) => [tile, [...ids]] as [number, EntityId[]]),
+    ...(s.aim ? { aim: [...s.aim] } : {}),
   }));
 }
 
@@ -136,6 +159,7 @@ export function restoreSearches(state: SimState, snaps: GroupSearchSnapshot[]): 
       open: MinHeap.restore(snap.heapCost, snap.heapTile),
       waitingByTile: new Map(snap.waiting.map(([tile, ids]) => [tile, [...ids]])),
       waitingCount: 0,
+      aim: snap.aim ? [...snap.aim] : null,
     };
     for (const ids of search.waitingByTile.values()) search.waitingCount += ids.length;
     return search;
@@ -217,11 +241,9 @@ function createGroupSearch(
     open: new MinHeap(),
     waitingByTile: new Map(),
     waitingCount: 0,
+    aim: null,
   };
-  for (const goal of uniqueGoals) {
-    search.dist[goal] = 0;
-    search.open.push(0, goal);
-  }
+  let x0 = state.map.width, y0 = state.map.height, x1 = -1, y1 = -1;
   for (const id of unitIds) {
     const e = state.entities.get(id);
     const m = state.motion.get(id);
@@ -234,8 +256,18 @@ function createGroupSearch(
     if (!arr) { arr = []; search.waitingByTile.set(start, arr); }
     arr.push(id);
     search.waitingCount++;
+    x0 = Math.min(x0, e.tileX); x1 = Math.max(x1, e.tileX);
+    y0 = Math.min(y0, e.tileY); y1 = Math.max(y1, e.tileY);
   }
-  if (search.waitingCount > 0) state.pathSearches.push(search);
+  if (search.waitingCount === 0) return;
+  search.aim = [x0, y0, x1, y1];
+  for (const goal of uniqueGoals) {
+    search.dist[goal] = 0;
+    search.open.push(
+      searchKey(search, 0, goal % state.map.width, (goal / state.map.width) | 0), goal,
+    );
+  }
+  state.pathSearches.push(search);
 }
 
 /** Create a normal single-destination group search. */
@@ -456,7 +488,7 @@ function expandSearch(state: SimState, s: GroupSearch, budget: number): number {
         if (dist[nt] === -1 || cost < dist[nt]) {
           dist[nt] = cost;
           parent[nt] = t;
-          open.push(cost, nt);
+          open.push(searchKey(s, cost, nx, ny), nt);
         }
       }
     }
@@ -554,6 +586,36 @@ export function orderMoveToFootprint(
     }
     requestGroupPathToAny(state, goals, ids);
   }
+}
+
+/**
+ * Every tile `player` can walk to from a tile, using the pathfinder's own step rules
+ * (own gates open, no corner cutting). A full flood fill: call it when an approach has
+ * failed, not every tick.
+ */
+export function reachableTiles(
+  state: SimState, player: PlayerId, fromX: number, fromY: number,
+): Uint8Array {
+  const { width, height } = state.map;
+  const seen = new Uint8Array(width * height);
+  const queue = [fromY * width + fromX];
+  seen[queue[0]] = 1;
+  for (let head = 0; head < queue.length; head++) {
+    const x = queue[head] % width, y = (queue[head] / width) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const tile = ny * width + nx;
+        if (seen[tile] || !isTileWalkableForPlayer(state, nx, ny, player)) continue;
+        if (dx !== 0 && dy !== 0 && (!isTileWalkableForPlayer(state, nx, y, player)
+          || !isTileWalkableForPlayer(state, x, ny, player))) continue;
+        seen[tile] = 1;
+        queue.push(tile);
+      }
+    }
+  }
+  return seen;
 }
 
 /** One unit's assigned destination inside a formation. */

@@ -194,6 +194,7 @@ export function removeEntity(state: SimState, id: EntityId): void {
   state.gather.delete(id);
   state.fleeing.delete(id);
   state.shelterIntents.delete(id);
+  state.shelters.delete(id);
   state.animalCd.delete(id);
   state.decayAcc.delete(id);
   state.repairs.delete(id);

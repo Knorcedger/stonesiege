@@ -6,19 +6,23 @@
 
 import { gameData } from '@bf/data';
 import type { BuildingDef, UnitDef } from '@bf/data';
-import { FP } from './types';
+import { FP, TICKS_PER_SECOND } from './types';
 import type { Command, Entity, EntityId, SimEvent } from './types';
 import { adjacentToFootprint } from './internal';
 import type { SimState } from './internal';
-import { garrisonUnit } from './flee';
+import { garrisonUnit, threatNear } from './flee';
+import { pickUpWork, putDownWork } from './savedWork';
 import { ejectGarrison } from './damage';
 import { orderMove } from './path';
-import { ACC_PER_UNIT, handleGather, RES_SCALE } from './gather';
-import { handleRepair } from './repair';
+import { ACC_PER_UNIT, RES_SCALE } from './gather';
 import { cancelQueuedBuilds } from './construction';
 
 /** Give up entering after this many failed approaches. */
 const GARRISON_RETRIES = 4;
+/** Quiet time around a shelter before villagers who fled into it go back to work. */
+export const SHELTER_SAFE_TICKS = 9 * TICKS_PER_SECOND;
+/** How often a shelter looks around for threats. */
+const SHELTER_SCAN_TICKS = TICKS_PER_SECOND / 2;
 
 type GarrisonCmd = Extract<Command, { kind: 'garrison' }>;
 type TownBellCmd = Extract<Command, { kind: 'townBell' }>;
@@ -108,7 +112,7 @@ export function handleTownBell(state: SimState, cmd: TownBellCmd): void {
       if (!e || e.hp <= 0 || e.garrisonedIn !== undefined) continue;
       e.targetId = undefined;
       e.activity = 'idle';
-      restoreWorkerIntent(state, cmd.player, id, f.savedIntent);
+      pickUpWork(state, e, f);
     }
     handleUngarrison(state, { kind: 'ungarrison', player: cmd.player, buildingId: host.id });
     return;
@@ -129,18 +133,15 @@ export function handleTownBell(state: SimState, cmd: TownBellCmd): void {
   for (const e of villagers) {
     // A raid-fleeing villager already moved its task into FleeInfo. Ringing the
     // bell while it is en route must retarget the shelter without erasing that job.
-    const savedIntent = state.fleeing.get(e.id)?.savedIntent ?? e.intent;
-    e.intent = undefined;
+    const work = putDownWork(state, e);
     e.targetId = undefined;
-    state.gather.delete(e.id);
     state.fleeing.delete(e.id);
     state.combat.delete(e.id);
     state.garrisoning.delete(e.id);
-    state.buildRetries.delete(e.id);
     const monk = state.monks.get(e.id);
     if (monk) { monk.convertTargetId = undefined; monk.healTargetId = undefined; }
     state.fleeing.set(e.id, {
-      buildingId: host.id, retries: 0, townBell: true, savedIntent,
+      buildingId: host.id, retries: 0, townBell: true, ...work,
     });
     // Public presentation marker: the HUD can show the bell as active while the
     // internal FleeState remains the authoritative source for toggle behavior.
@@ -157,36 +158,53 @@ export function handleTownBell(state: SimState, cmd: TownBellCmd): void {
  * the AoE2 return-to-work bell: villagers who garrisoned via the flee reflex get their
  * pre-flee task re-dispatched through the normal command handlers (gather resumes on
  * the same node; build/repair goes through handleRepair, which routes foundations to
- * build-resume). A vanished/depleted target is dropped silently — the villager idles.
+ * build-resume). A vanished/depleted resource is replaced by similar work near it; with
+ * none around, the villager idles.
  */
 export function handleUngarrison(state: SimState, cmd: UngarrisonCmd): void {
   const host = state.entities.get(cmd.buildingId);
   if (!host || host.player !== cmd.player || host.hp <= 0) return;
   if (!host.garrison || host.garrison.length === 0) return;
+  releaseOccupants(state, host, [...host.garrison]);
+}
+
+/** Let these occupants out and send the ones who were sheltering back to work. */
+function releaseOccupants(state: SimState, host: Entity, ids: readonly EntityId[]): void {
   const size = host.kind === 'building' ? gameData.buildings[host.defId]?.size ?? 1 : 1;
-  const occupants = [...host.garrison];
-  ejectGarrison(state, host, size);
-  for (const id of occupants) {
-    const saved = state.shelterIntents.get(id);
-    if (!saved) continue;
+  ejectGarrison(state, host, size, new Set(ids));
+  for (const id of ids) {
+    const savedIntent = state.shelterIntents.get(id);
+    const workPlace = state.shelters.get(id)?.workPlace;
     state.shelterIntents.delete(id);
+    state.shelters.delete(id);
     const e = state.entities.get(id);
     if (!e || e.hp <= 0 || e.garrisonedIn !== undefined) continue;
-    restoreWorkerIntent(state, cmd.player, id, saved);
+    pickUpWork(state, e, { savedIntent, workPlace });
   }
 }
 
-/** Re-dispatch a bell-interrupted job; combat is deliberately not restored. */
-function restoreWorkerIntent(
-  state: SimState,
-  player: number,
-  id: EntityId,
-  saved: Entity['intent'] | undefined,
-): void {
-  if (saved?.kind === 'gather') {
-    handleGather(state, { kind: 'gather', player, units: [id], targetId: saved.targetId }, false);
-  } else if (saved?.kind === 'build' || saved?.kind === 'repair') {
-    handleRepair(state, { kind: 'repair', player, units: [id], targetId: saved.targetId }, false);
+/** Villagers who fled inside come out once no threat has been near for a while. */
+function tickShelter(state: SimState): void {
+  if (state.shelters.size === 0 || state.tick % SHELTER_SCAN_TICKS !== 0) return;
+  const hosts = new Map<EntityId, EntityId[]>();
+  for (const [id, info] of state.shelters) {
+    if (info.threatTick === undefined) continue; // Town Bell: the player lets them out
+    const hostId = state.entities.get(id)?.garrisonedIn;
+    if (hostId === undefined) continue;
+    const ids = hosts.get(hostId);
+    if (ids) ids.push(id);
+    else hosts.set(hostId, [id]);
+  }
+  for (const [hostId, ids] of hosts) {
+    const host = state.entities.get(hostId);
+    if (!host) continue;
+    if (threatNear(state, host)) {
+      for (const id of ids) state.shelters.get(id)!.threatTick = state.tick;
+      continue;
+    }
+    const safe = ids.filter((id) =>
+      state.tick - state.shelters.get(id)!.threatTick! >= SHELTER_SAFE_TICKS);
+    if (safe.length > 0) releaseOccupants(state, host, safe);
   }
 }
 
@@ -230,7 +248,10 @@ export function tickGarrison(state: SimState, events: SimEvent[]): void {
     }
   }
 
-  // 2) garrison healing (buildings only; rams have no garrisonHealRate)
+  // 2) villagers who fled inside leave once it is safe
+  tickShelter(state);
+
+  // 3) garrison healing (buildings only; rams have no garrisonHealRate)
   for (const host of state.entities.values()) {
     if (host.kind !== 'building' || host.hp <= 0) continue;
     if (!host.garrison || host.garrison.length === 0) continue;

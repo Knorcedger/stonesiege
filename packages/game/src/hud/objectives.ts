@@ -2,9 +2,10 @@
 // expandable sequenced list with throttled live progress, and screen-space
 // guidance for spatial goals.
 
-import type { ObjectiveGuideReadout, ObjectiveTargetTile } from '@bf/scenarios';
+import type { ObjectiveGoalReadout, ObjectiveGuideReadout, ObjectiveTargetTile } from '@bf/scenarios';
 import {
-  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
+  cssVarPx, HUD_LAYER, HUD_NARROW_MAX_PX, HUD_RIGHT_CLUSTER_LEFT_VAR,
+  HUD_RIGHT_CLUSTER_TOP_VAR, HUD_TOP_BAR_BOTTOM_VAR,
   OBJECTIVES_HEAD_BOTTOM_VAR, OBJECTIVES_LEFT_VAR, OBJECTIVES_MESSAGE_GAP_PX,
   OBJECTIVES_MESSAGE_TOP_VAR, TOP_BAR_CLEAR_PX,
 } from './layout';
@@ -94,10 +95,24 @@ export function objectiveProgressDue(currentTick: number, lastReadTick: number):
   return lastReadTick < 0 || currentTick - lastReadTick >= OBJECTIVE_PROGRESS_INTERVAL_TICKS;
 }
 
+/**
+ * Goals worth a chip. A countdown that already reads zero while its objective is
+ * still open is waiting for something else (a wave that has not landed yet), so
+ * a finished chip there would be a lie.
+ */
+export function objectiveVisibleGoals(objective?: ObjectiveItem): readonly ObjectiveGoalReadout[] {
+  const goals = objective?.readout?.goals ?? [];
+  return objective?.state === 'open' ? goals.filter((goal) => !(goal.countdown && goal.done)) : goals;
+}
+
+/** Countdowns say how many are left; everything else says how far along it is. */
+export function objectiveGoalText(goal: ObjectiveGoalReadout): string {
+  if (!goal.countdown) return `${goal.label} ${goal.have}/${goal.need}`;
+  return `${goal.label} ${Math.max(0, goal.have - goal.need)}`;
+}
+
 export function objectiveProgressSummary(objective?: ObjectiveItem): string {
-  return objective?.readout?.goals
-    .map((goal) => `${goal.label} ${goal.have}/${goal.need}`)
-    .join(' · ') ?? '';
+  return objectiveVisibleGoals(objective).map(objectiveGoalText).join(' · ');
 }
 
 export function objectiveDisplayState(objective: ObjectiveItem, currentId?: string): ObjectiveDisplayState {
@@ -199,6 +214,15 @@ export function objectiveRows(
   return rows;
 }
 
+/**
+ * The rows the open list shows. The head already carries the current goal, its
+ * progress and its map button, so repeating it here is the same card twice — on
+ * a landscape phone, over the battlefield. Empty means there is no list to open.
+ */
+export function objectiveListRows(rows: readonly ObjectiveRow[]): ObjectiveRow[] {
+  return rows.filter((row) => row.kind === 'resolved' || row.display !== 'current');
+}
+
 export function resolvedSummaryLabel(completed: number, failed: number): string {
   const parts: string[] = [];
   if (completed > 0) parts.push(`${completed} completed`);
@@ -276,12 +300,23 @@ export function objectiveMarkerPointerEvents(
   return kind === 'beacon' ? 'none' : 'auto';
 }
 
-/** Pure geometry for the battlefield beacon / screen-edge arrow. */
+/** A panel on the right edge of the screen: everything right of `left`, between two heights. */
+export interface RightPanelRect { left: number; top: number; bottom: number }
+
+/** Half the marker's 44px circle plus a little air. */
+const MARKER_CLEAR_PX = 28;
+
+/**
+ * Pure geometry for the battlefield beacon / screen-edge arrow. The panels hide
+ * the world like the minimap does, so a target behind one counts as off-screen
+ * and the arrow stands beside the panel, not on or under it.
+ */
 export function objectiveMarkerPlacement(
   targetX: number,
   targetY: number,
   viewportWidth: number,
   viewportHeight: number,
+  rightPanels: readonly RightPanelRect[] = [],
 ): ObjectiveMarkerPlacement {
   const minX = 28;
   const maxX = Math.max(minX, viewportWidth - 28);
@@ -296,7 +331,9 @@ export function objectiveMarkerPlacement(
   if (targetX >= minX && targetX <= maxX && targetY >= minY && targetY <= maxY) {
     // The bottom-left minimap occludes the world. Treat a target behind it as
     // off-screen so guidance remains visible and tappable beside the map.
-    if (!(targetX < 140 && targetY > viewportHeight - 190)) {
+    const behindPanel = rightPanels.some((panel) =>
+      targetX > panel.left && targetY > panel.top && targetY < panel.bottom);
+    if (!behindPanel && !(targetX < 140 && targetY > viewportHeight - 190)) {
       return { kind: 'beacon', x: targetX, y: targetY, angle };
     }
   }
@@ -309,6 +346,11 @@ export function objectiveMarkerPlacement(
   const scale = Math.max(0, Math.min(...scales.filter((candidate) => candidate >= 0), 1));
   let x = centerX + dx * scale;
   const y = centerY + dy * scale;
+  for (const panel of rightPanels) {
+    if (y > panel.top - MARKER_CLEAR_PX && y < panel.bottom + MARKER_CLEAR_PX) {
+      x = Math.min(x, panel.left - MARKER_CLEAR_PX);
+    }
+  }
   if (x < 140 && y > viewportHeight - 190) x = 148;
   return { kind: 'edge', x, y, angle };
 }
@@ -327,10 +369,10 @@ const OBJ_CSS = `
   box-shadow:0 0 0 1px #1A1208; }
 .bf-obj-summary,.bf-obj-focus { border:0; color:inherit; font:inherit; cursor:pointer; }
 .bf-obj-summary { min-width:0; min-height:44px; padding:4px 7px 5px; text-align:left; background:transparent; }
-.bf-obj-position { display:block; color:#E6C04A; font-size:10px; line-height:1; letter-spacing:1px; }
-.bf-obj-current-text { display:block; margin-top:3px; color:#EFDDB5; font-size:12px;
+.bf-obj-position { display:block; color:#E6C04A; font-size:12px; line-height:1; letter-spacing:1px; }
+.bf-obj-current-text { display:block; margin-top:3px; color:#EFDDB5; font-size:14px;
   line-height:1.15; letter-spacing:0; overflow-wrap:anywhere; }
-.bf-obj-current-progress { display:block; margin-top:3px; color:#9BCB70; font-size:10px;
+.bf-obj-current-progress { display:block; margin-top:3px; color:#9BCB70; font-size:12px;
   line-height:1.1; overflow-wrap:anywhere; }
 .bf-obj-current-progress:empty { display:none; }
 .bf-obj-focus { display:none; box-sizing:border-box; width:44px; min-height:44px; padding:0;
@@ -347,17 +389,15 @@ const OBJ_CSS = `
   background:linear-gradient(rgba(44,31,18,0.94), rgba(26,18,8,0.94));
   border:1px solid #64492B; border-radius:4px; box-shadow:0 0 0 1px #1A1208; }
 .bf-objectives.open .bf-obj-list { display:block; }
-/* Open, but with less clear space than one readable list: the head already
+/* Open, but with nothing to add or less clear space than one readable list: the head already
    carries the current goal and its progress, so drop the list rather than
    stack it on the command card. Room returning re-opens it — the player's
    intent is kept in the panel's open flag, not in the DOM. */
 .bf-objectives.open.cramped .bf-obj-list { display:none; }
 .bf-obj-item { display:grid; grid-template-columns:15px minmax(0,1fr) auto; gap:5px; align-items:start;
-  padding:5px 3px; font-size:12px; line-height:1.25; color:#EFDDB5; border-left:2px solid transparent; }
+  padding:5px 3px; font-size:13px; line-height:1.25; color:#EFDDB5; border-left:2px solid transparent; }
 .bf-obj-item + .bf-obj-item { border-top:1px solid rgba(100,73,43,0.45); }
 .bf-obj-item .bf-obj-mark { width:14px; text-align:center; font-size:12px; }
-.bf-obj-item.current { border-left-color:#E6C04A; background:rgba(230,192,74,0.1); }
-.bf-obj-item.current .bf-obj-mark { color:#E6C04A; }
 .bf-obj-item.upcoming { color:#B99A6B; }
 .bf-obj-item.upcoming .bf-obj-mark { color:#806A48; }
 .bf-obj-item.complete { color:#8f8268; text-decoration:line-through; }
@@ -366,7 +406,7 @@ const OBJ_CSS = `
 .bf-obj-item.failed .bf-obj-mark { color:#C05B4E; }
 .bf-obj-progress { display:flex; flex-wrap:wrap; gap:3px; margin-top:4px; text-decoration:none; }
 .bf-obj-chip { padding:1px 5px; border:1px solid #64492B; border-radius:8px; color:#EFDDB5;
-  background:#1A1208; font-size:10px; white-space:nowrap; text-decoration:none; }
+  background:#1A1208; font-size:12px; white-space:nowrap; text-decoration:none; }
 .bf-obj-chip.done { color:#9BCB70; border-color:#527033; }
 .bf-obj-item.complete .bf-obj-chip { color:#8f8268; border-color:#46331F; }
 .bf-obj-fold { padding:0; list-style:none; }
@@ -378,7 +418,7 @@ const OBJ_CSS = `
   background:transparent; color:#B99A6B; font:12px/1.25 "Alegreya Sans","Trebuchet MS",sans-serif;
   text-align:left; cursor:pointer; }
 .bf-obj-resolved .bf-obj-mark { color:#E6C04A; }
-.bf-obj-chevron { color:#B99A6B; font-size:10px; text-align:center; }
+.bf-obj-chevron { color:#B99A6B; font-size:12px; text-align:center; }
 /* Revealed history is indented under the summary that owns it. */
 .bf-obj-item.folded { padding-left:16px; }
 .bf-obj-row-focus { box-sizing:border-box; width:44px; height:44px; padding:0; border:1px solid #8A6414; border-radius:3px;
@@ -539,7 +579,10 @@ export class ObjectivesPanel {
 
   private notify(id: string): void {
     this.flashIds.add(id);
-    if (this.open) return;
+    if (!this.open) this.flashHead();
+  }
+
+  private flashHead(): void {
     this.headEl.classList.remove('flash');
     void this.headEl.offsetWidth;
     this.headEl.classList.add('flash');
@@ -551,12 +594,29 @@ export class ObjectivesPanel {
       this.markerEl.className = 'bf-obj-marker';
       return;
     }
-    const placement = objectiveMarkerPlacement(targetScreen.x, targetScreen.y, viewportWidth, viewportHeight);
+    const placement = objectiveMarkerPlacement(targetScreen.x, targetScreen.y, viewportWidth, viewportHeight,
+      this.rightPanels(viewportHeight));
     this.markerEl.className = `bf-obj-marker show ${placement.kind}`;
     this.markerEl.style.left = `${placement.x}px`;
     this.markerEl.style.top = `${placement.y}px`;
     this.markerEl.style.pointerEvents = objectiveMarkerPointerEvents(placement.kind);
     this.markerEl.style.setProperty('--bf-obj-angle', `${placement.angle}deg`);
+  }
+
+  /** This panel and the command cluster, from their published edges: no layout reads per frame. */
+  private rightPanels(viewportHeight: number): RightPanelRect[] {
+    const edge = (name: string, fallback: number): number =>
+      cssVarPx(this.root.style.getPropertyValue(name), fallback);
+    const panels: RightPanelRect[] = [];
+    const bottom = edge(OBJECTIVES_MESSAGE_TOP_VAR, 0) - OBJECTIVES_MESSAGE_GAP_PX;
+    if (bottom > 0) panels.push({ left: edge(OBJECTIVES_LEFT_VAR, Infinity), top: 0, bottom });
+    const clusterTop = edge(HUD_RIGHT_CLUSTER_TOP_VAR, viewportHeight);
+    if (clusterTop < viewportHeight) {
+      panels.push({
+        left: edge(HUD_RIGHT_CLUSTER_LEFT_VAR, Infinity), top: clusterTop, bottom: viewportHeight,
+      });
+    }
+    return panels;
   }
 
   /** Call once per frame; DOM content re-renders only when state/progress changes. */
@@ -625,7 +685,9 @@ export class ObjectivesPanel {
     this.headFocusEl.classList.toggle('show', this.currentTarget !== undefined);
 
     this.listEl.replaceChildren();
-    for (const row of objectiveRows(items, current?.id, this.expandedRuns)) {
+    // The current goal lives in the head, flash included.
+    if (this.open && current && this.flashIds.has(current.id)) this.flashHead();
+    for (const row of objectiveListRows(objectiveRows(items, current?.id, this.expandedRuns))) {
       this.listEl.appendChild(row.kind === 'resolved'
         ? this.buildResolvedRow(row)
         : this.buildObjectiveRow(row.objective, row.display, row.folded));
@@ -680,13 +742,14 @@ export class ObjectivesPanel {
     const text = document.createElement('span');
     text.textContent = objective.text;
     body.appendChild(text);
-    if ((objective.readout?.goals.length ?? 0) > 0) {
+    const goals = objectiveVisibleGoals(objective);
+    if (goals.length > 0) {
       const progress = document.createElement('div');
       progress.className = 'bf-obj-progress';
-      for (const goal of objective.readout!.goals) {
+      for (const goal of goals) {
         const chip = document.createElement('span');
         chip.className = `bf-obj-chip${goal.done ? ' done' : ''}`;
-        chip.textContent = `${goal.label} ${goal.have}/${goal.need}`;
+        chip.textContent = objectiveGoalText(goal);
         progress.appendChild(chip);
       }
       body.appendChild(progress);
@@ -720,7 +783,7 @@ export class ObjectivesPanel {
       rootRect.height,
     );
     const maxHeight = objectiveListMaxHeightPx(headBottom, clusterTop, rootRect.height);
-    const fits = objectiveListFits(maxHeight);
+    const fits = this.listEl.childElementCount > 0 && objectiveListFits(maxHeight);
     this.listEl.style.maxHeight = `${maxHeight}px`;
     this.el.classList.toggle('cramped', !fits);
     this.el.style.pointerEvents = objectivePanelPointerEvents(headBottom, clusterTop);

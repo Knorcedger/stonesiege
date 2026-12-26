@@ -27,6 +27,13 @@ describe('recordDeath', () => {
     recordDeath(t, { defId: 'tree', player: 0 }, 1); // gaia — ignored
     expect(t).toMatchObject({ unitsLost: 1, buildingsLost: 1, unitsKilled: 1, buildingsRazed: 1 });
   });
+
+  it('never counts livestock, whoever owned it', () => {
+    const t = emptyTallies();
+    recordDeath(t, { defId: 'sheep', player: 1 }, 1); // slaughtered for food
+    recordDeath(t, { defId: 'sheep', player: 2, killer: 1 }, 1);
+    expect(t).toEqual(emptyTallies());
+  });
 });
 
 describe('match statistics', () => {
@@ -66,6 +73,7 @@ describe('deriveMatchSummary', () => {
     const entities = new Map<EntityId, Entity>();
     for (const e of [
       ent({}), ent({ defId: 'villager' }),
+      ent({ defId: 'sheep' }), // a claimed sheep is not a standing unit
       ent({ kind: 'building', defId: 'townCenter' }),
       ent({ activity: 'dying' }), // dying units don't count as standing
       ent({ player: 2 }), // enemy

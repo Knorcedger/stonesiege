@@ -64,9 +64,15 @@ export function isMatchTallies(value: unknown): value is MatchTallies {
     && Number.isFinite(tally[key]) && tally[key] >= 0);
 }
 
+/** Animals are food, not soldiers: a claimed sheep has an owner but is no unit of theirs. */
+function isAnimal(defId: string): boolean {
+  const def = gameData.units[defId];
+  return !!(def?.herdable || def?.huntable);
+}
+
 /**
  * Fold one entityDied event into the human player's tallies. Gaia deaths
- * (trees cleared, sheep eaten) never count; own deaths count as losses even
+ * (trees cleared) and livestock never count; own deaths count as losses even
  * when self-inflicted (deleting a house is still a loss).
  */
 export function recordDeath(
@@ -74,7 +80,7 @@ export function recordDeath(
   ev: { defId: string; player: PlayerId; killer?: PlayerId },
   human: PlayerId,
 ): void {
-  if (ev.player === GAIA) return;
+  if (ev.player === GAIA || isAnimal(ev.defId)) return;
   const isBuilding = !!gameData.buildings[ev.defId];
   if (ev.player === human) {
     if (isBuilding) tallies.buildingsLost++;
@@ -142,7 +148,7 @@ export function deriveMatchSummary(
   let buildingsAlive = 0;
   for (const e of state.entities.values()) {
     if (e.player !== player || e.hp <= 0 || e.activity === 'dying') continue;
-    if (e.kind === 'unit') unitsAlive++;
+    if (e.kind === 'unit' && !isAnimal(e.defId)) unitsAlive++;
     else if (e.kind === 'building') buildingsAlive++;
   }
   const p = state.players[player];

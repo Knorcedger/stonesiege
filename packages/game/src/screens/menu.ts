@@ -20,9 +20,10 @@ import {
   saveProgress, scenarioStatuses, type CampaignProgress,
 } from '../campaign/progress';
 import {
-  campaignSlot, mostRecentSave, PRACTICE_SLOT, savedMatchLabel, saveForCampaign,
+  campaignSlot, listSaves, mostRecentSave, PRACTICE_SLOT, savedMatchLabel, saveForCampaign,
   type SaveEntry, type SaveSlot,
 } from '../persist';
+import { defaultPracticeDifficulty, loadFirstRun, shouldOfferTutorial } from '../firstRun';
 import { buildSettingsControls } from '../settingsUi';
 import { buildDeveloperTools, developerToolsEnabled } from '../developerTools';
 import { setGameTooltip } from '../tooltip';
@@ -35,6 +36,17 @@ import {
 } from './flow';
 import { flowFromHash, flowHash } from './route';
 
+/** The campaign that teaches the game, and its first chapter. */
+const TEACHING_CAMPAIGN = campaigns.wallace;
+export const TEACHING_SCENARIO_ID = TEACHING_CAMPAIGN.scenarioIds[0];
+const TITLE_ARTWORK = TEACHING_CAMPAIGN.cover;
+
+export function teachingChapterLabel(): string {
+  const chapter = scenariosById[TEACHING_SCENARIO_ID];
+  const minutes = chapter?.chapter?.estimatedMinutes;
+  return `${chapter?.title ?? 'The first chapter'}${minutes ? ` · ${minutes}` : ''}`;
+}
+
 /** What the menu resolved to — the app shell starts this game. */
 export type GameRequest =
   | { mode: 'practice'; setup: PracticeSetup }
@@ -43,23 +55,39 @@ export type GameRequest =
   | { mode: 'resume'; slot: SaveSlot; scenarioId?: string };
 
 const MENU_CSS = `
-.bf-menu { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+/* The screen is full-bleed; its padding keeps the panel clear of the notch and
+   the home indicator. */
+.bf-menu { position:absolute; inset:0; box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+  padding:calc(8px + var(--bf-safe-area-top,0px)) calc(8px + var(--bf-safe-area-right,0px))
+    calc(8px + var(--bf-safe-area-bottom,0px)) calc(8px + var(--bf-safe-area-left,0px));
   overflow-y:auto; background:
     radial-gradient(ellipse at 50% 30%, rgba(230,192,74,0.08), transparent 60%),
     repeating-linear-gradient(90deg, #2C1F12 0 46px, #33241511 46px 48px),
     linear-gradient(#241809, #16100a);
   font-family:"Alegreya Sans","Trebuchet MS",sans-serif; color:#F2E6CB; }
-.bf-menu-panel { width:min(460px, 92vw); max-height:92vh; overflow-y:auto; margin:12px 0;
+.bf-menu-panel { box-sizing:border-box; width:min(516px, 100%); max-height:100%; overflow-y:auto;
   padding:26px 26px 22px; text-align:center;
-  background:linear-gradient(#3a2a18,#2C1F12); border:2px solid #1A1208; border-radius:6px;
-  box-shadow:0 0 0 1px #8A6414 inset, 0 0 0 3px #64492B inset, 0 12px 40px rgba(0,0,0,0.6); }
-.bf-menu-panel.wide { width:min(720px, 94vw); }
+  /* The frame is a border plus outer rings, not an inset shadow, so scrolled
+     content is clipped inside it instead of painting over it. */
+  background:linear-gradient(#3a2a18,#2C1F12); border:2px solid #64492B; border-radius:6px;
+  box-shadow:0 0 0 1px #8A6414, 0 0 0 3px #1A1208, 0 12px 40px rgba(0,0,0,0.6); }
+.bf-menu-panel.wide { width:min(776px, 100%); }
+/* Title: a campaign painting fills the screen and the menu sits on it as a
+   caption, the same way the loading screens are set. */
+.bf-menu.title { justify-content:flex-start; padding-left:calc(clamp(12px,6vw,96px) + var(--bf-safe-area-left,0px));
+  background:linear-gradient(90deg,rgba(10,6,3,.82) 0%,rgba(10,6,3,.42) 46%,rgba(10,6,3,.05) 80%),
+    linear-gradient(0deg,rgba(10,6,3,.62) 0%,rgba(10,6,3,0) 45%),
+    var(--bf-title-art) center 42% / cover no-repeat #16100a; }
+.bf-menu.title .bf-menu-panel { width:min(420px,100%); text-align:left;
+  background:linear-gradient(135deg,rgba(25,16,8,.94),rgba(25,16,8,.78)); border:1px solid rgba(185,154,107,.6);
+  border-left:4px solid #C99B2B; box-shadow:0 14px 44px rgba(0,0,0,.55); }
+.bf-menu.title .bf-menu-sub { color:#EFDDB5; font-size:16px; letter-spacing:.4px; }
 .bf-menu-name { font-family:"Cinzel","Georgia",serif; font-size:48px; font-weight:700; line-height:1;
   color:#E9C76A; text-shadow:0 2px 3px #0b0703; margin:0 0 6px; letter-spacing:3px; }
 .bf-menu-h { font-family:"Cinzel","Georgia",serif; font-size:30px; font-weight:600; line-height:1.05;
   color:#E9C76A; text-shadow:0 2px 3px #0b0703; margin:0 0 12px; letter-spacing:1.5px; }
 .bf-menu-sub { font-size:14px; color:#B99A6B; margin:0 0 22px; letter-spacing:1px; }
-.bf-menu-btn { display:block; width:100%; margin:10px 0; padding:12px 0; font-family:inherit; font-size:19px;
+.bf-menu-btn { display:block; width:100%; box-sizing:border-box; min-height:44px; margin:10px 0; padding:10px 12px; text-align:center; font-family:inherit; font-size:19px;
   color:#1A1208; background:linear-gradient(#EFDDB5,#DABE8D); border:1px solid #B99A6B; border-radius:4px;
   box-shadow:0 2px 0 #8A6414; cursor:pointer; letter-spacing:1px; }
 .bf-menu-btn:hover:not(:disabled) { background:linear-gradient(#F7EBCB,#E4CBA0); }
@@ -71,32 +99,36 @@ const MENU_CSS = `
   outline:3px solid #FFE98A; outline-offset:2px; box-shadow:0 0 0 2px #16100a;
 }
 .bf-menu input[type=range]:focus-visible { outline:3px solid #FFE98A; outline-offset:3px; }
-.bf-menu-note { font-size:12px; color:#B99A6B; display:block; margin-top:2px; }
+.bf-menu-note { font-size:14px; line-height:1.3; letter-spacing:.2px; color:#4A3115; display:block; margin-top:2px; }
+.bf-menu-btn.ghost .bf-menu-note { color:#B99A6B; }
+.bf-menu-tag { display:inline-block; margin-left:10px; padding:2px 8px; border-radius:3px; vertical-align:2px;
+  font-size:13px; letter-spacing:.3px; color:#FFF4D6; background:#7A2A1C; }
 .bf-menu-label { text-align:left; font-size:13px; color:#B99A6B; letter-spacing:1px; margin:14px 0 5px; }
 .bf-setup-box { margin:0 0 16px; padding:12px 14px 14px; text-align:left; background:#241809; border:1px solid #8A6414; border-radius:5px; box-shadow:0 0 0 1px #1A1208 inset; }
 .bf-setup-box .bf-menu-label:first-child { margin-top:0; color:#E6C04A; font-size:15px; }
-.bf-setup-help { margin:3px 0 8px; color:#B99A6B; font-size:12px; line-height:1.35; }
+.bf-setup-help { margin:3px 0 8px; color:#B99A6B; font-size:14px; line-height:1.35; }
 .bf-seg { display:flex; gap:6px; }
-.bf-seg button { flex:1; padding:8px 0; font-family:inherit; font-size:14px; cursor:pointer;
+.bf-seg button { flex:1; min-height:44px; padding:8px 4px; font-family:inherit; font-size:14px; cursor:pointer;
   color:#DABE8D; background:#241809; border:1px solid #64492B; border-radius:4px; }
 .bf-seg button.on { color:#1A1208; background:linear-gradient(#EFDDB5,#DABE8D); border-color:#B99A6B;
   box-shadow:0 1px 0 #8A6414; }
 .bf-difficulty { padding:9px 10px 8px; background:#1d1409; border:1px solid #50391f; border-radius:4px; }
 .bf-diff-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
 .bf-diff-name { color:#E6C04A; font-size:17px; font-weight:600; letter-spacing:.6px; }
-.bf-diff-level { color:#8f7958; font-size:11px; letter-spacing:.7px; }
-.bf-difficulty input[type=range] { display:block; width:100%; margin:8px 0 5px; accent-color:#E6C04A; }
-.bf-diff-scale { display:flex; justify-content:space-between; color:#806b4d; font-size:10px; letter-spacing:.5px; }
-.bf-diff-desc { min-height:31px; margin-top:6px; color:#B99A6B; font-size:11.5px; line-height:1.3; }
-.bf-civ { display:flex; flex-direction:column; gap:6px; }
-.bf-civ-card { text-align:left; padding:9px 12px; cursor:pointer; border:1px solid #64492B; border-radius:4px;
+.bf-diff-level { color:#B99A6B; font-size:12px; letter-spacing:.7px; }
+.bf-difficulty input[type=range] { display:block; width:100%; height:32px; margin:2px 0; accent-color:#E6C04A; }
+.bf-diff-scale { display:flex; justify-content:space-between; color:#B99A6B; font-size:12px; letter-spacing:.5px; }
+.bf-diff-desc { min-height:31px; margin-top:6px; color:#B99A6B; font-size:14px; line-height:1.3; }
+.bf-civ { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:6px; }
+.bf-civ-card { min-height:44px; text-align:left; padding:8px 12px; cursor:pointer; border:1px solid #64492B; border-radius:4px;
   background:#241809; color:#DABE8D; font-family:inherit; }
 .bf-civ-card.on { border-color:#E6C04A; box-shadow:0 0 0 1px #8A6414; background:#2e2010; }
-.bf-civ-card .bf-civ-name { font-size:17px; color:#EFDDB5; letter-spacing:1px; }
+.bf-civ-card .bf-civ-name { font-size:17px; color:#EFDDB5; letter-spacing:.5px; }
 .bf-civ-card.on .bf-civ-name { color:#E6C04A; }
-.bf-civ-card .bf-civ-desc { font-size:12px; line-height:1.35; color:#B99A6B; margin-top:3px; }
-.bf-colors { display:flex; gap:8px; justify-content:flex-start; }
-.bf-color { width:34px; height:34px; border-radius:4px; cursor:pointer; border:2px solid #1A1208;
+/* Only the chosen civilization explains itself: the grid stays one glance tall. */
+.bf-civ-desc { min-height:38px; margin-top:8px; text-align:left; font-size:14px; line-height:1.35; color:#DABE8D; }
+.bf-colors { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-start; }
+.bf-color { width:44px; height:44px; border-radius:4px; cursor:pointer; border:2px solid #1A1208;
   box-shadow:0 0 0 1px #64492B; }
 .bf-color.on { border-color:#E6C04A; box-shadow:0 0 0 2px #8A6414; }
 /* Campaign cards: the cover art is the card. Text-only campaign lists sold the
@@ -118,7 +150,7 @@ const MENU_CSS = `
 .bf-camp-sub { display:block; margin-top:2px; font-size:13px; letter-spacing:1.4px; text-transform:uppercase;
   color:#E6C04A; text-shadow:0 1px 4px #0b0703; }
 .bf-camp-ribbon { position:absolute; top:10px; right:10px; z-index:1; padding:3px 9px; border-radius:3px;
-  font-size:10.5px; letter-spacing:1.4px; color:#1A1208; background:linear-gradient(#F2D45C,#D4A82A);
+  font-size:12px; letter-spacing:1.4px; color:#1A1208; background:linear-gradient(#F2D45C,#D4A82A);
   box-shadow:0 0 0 1px #8E6E14, 0 2px 6px rgba(0,0,0,.5); }
 /* A campaign with a match in its own slot — parchment, not the gold of a
    finished campaign, so "waiting for you" never reads as "done". */
@@ -160,13 +192,13 @@ const MENU_CSS = `
    visible and plainly out of reach. */
 .bf-scn-thumb.locked img { filter:grayscale(1) brightness(.42); }
 .bf-scn-thumb .bf-medal { position:absolute; left:2px; bottom:2px; flex:none; width:19px; height:19px;
-  font-size:10px; border-width:1px; }
+  font-size:12px; border-width:1px; }
 .bf-scn:not(:disabled):hover .bf-scn-thumb { box-shadow:0 0 0 1px #B99A6B; }
 .bf-act { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:19px 2px 7px;
   padding-bottom:6px; border-bottom:1px solid #64492B; text-align:left; }
 .bf-act:first-of-type { margin-top:8px; }
 .bf-act-title { color:#E6C04A; font-family:"Cinzel","Georgia",serif; font-size:15px; letter-spacing:.8px; }
-.bf-act-years { color:#8f7958; font-size:11px; letter-spacing:1px; }
+.bf-act-years { color:#B99A6B; font-size:12px; letter-spacing:1px; }
 .bf-medal { flex:0 0 34px; width:34px; height:34px; border-radius:50%; display:flex; align-items:center;
   justify-content:center; font-size:15px; border:2px solid #1A1208; }
 .bf-medal.completed { background:radial-gradient(circle at 35% 30%, #F2D45C, #D4A82A 60%, #8E6E14);
@@ -177,16 +209,16 @@ const MENU_CSS = `
   box-shadow:0 0 0 1px #3a2d1c; }
 .bf-scn-copy { min-width:0; display:flex; flex-direction:column; gap:2px; }
 .bf-scn-title { line-height:1.15; }
-.bf-scn-meta { color:#8f7958; font-size:11px; letter-spacing:.35px; }
-.bf-scn .bf-scn-state { margin-left:auto; font-size:11px; color:#B99A6B; letter-spacing:1px; }
+.bf-scn-meta { color:#B99A6B; font-size:12px; letter-spacing:.35px; }
+.bf-scn .bf-scn-state { margin-left:auto; font-size:12px; color:#B99A6B; letter-spacing:1px; }
 .bf-scn .bf-scn-state.saved { color:#E6C04A; }
 /* Restarting a saved chapter throws the save away, so it sits apart from the
    footer's RESUME rather than beside it. */
 .bf-brief-restart { width:100%; margin:14px 0 0; font-size:15px; }
 .bf-brief { text-align:left; }
-.bf-chapter-kicker { display:block; color:#E6C04A; font-size:11px; letter-spacing:1.3px;
+.bf-chapter-kicker { display:block; color:#E6C04A; font-size:12px; letter-spacing:1.3px;
   text-transform:uppercase; text-shadow:0 1px 4px #0b0703; }
-.bf-chapter-kicker.muted { color:#C9AE7E; letter-spacing:.9px; text-transform:none; font-size:11.5px; }
+.bf-chapter-kicker.muted { color:#C9AE7E; letter-spacing:.9px; text-transform:none; font-size:12px; }
 /* Briefing hero: chapter art bled to the panel edges with the title set over
    it, so the chapter opens like a title card instead of a form. */
 .bf-chapter-art { position:relative; overflow:hidden; margin:-26px -26px 16px; background:#16100a;
@@ -208,15 +240,15 @@ const MENU_CSS = `
    scroll container's padding, and without the offsets scrolled text would
    peek through a 22px strip under the row. */
 .bf-brief-actions { position:sticky; bottom:-22px; display:flex; gap:10px; margin:16px 0 -22px;
-  padding:12px 0 14px; background:linear-gradient(rgba(44,31,18,0), #2C1F12 24%); }
+  padding:14px 0; background:linear-gradient(rgba(44,31,18,0), #2C1F12 24%); }
 .bf-brief-actions .bf-menu-btn { width:auto; margin:0; }
 .bf-brief-actions .bf-menu-btn.primary { flex:2; }
 .bf-brief-actions .bf-menu-btn.ghost { flex:1; }
 /* Difficulty badge: pips carry the rating for anyone skimming, the rank name
    carries it for anyone reading, and the note explains it on the briefing. */
-.bf-diff { display:inline-flex; align-items:center; gap:5px; font-size:11px; letter-spacing:.6px;
+.bf-diff { display:inline-flex; align-items:center; gap:5px; font-size:12px; letter-spacing:.6px;
   color:#DABE8D; white-space:nowrap; }
-.bf-diff-pips { font-size:9px; letter-spacing:1.5px; color:#E6C04A; }
+.bf-diff-pips { font-size:12px; letter-spacing:1.5px; color:#E6C04A; }
 .bf-diff.r4 .bf-diff-pips, .bf-diff.r5 .bf-diff-pips { color:#D98A3A; }
 .bf-diff.r5 .bf-diff-pips { color:#C05B4E; }
 /* Top-LEFT of the cover: the top-right corner belongs to the progress ribbon
@@ -236,12 +268,12 @@ const MENU_CSS = `
 .bf-cast-row { padding:7px 11px; border-radius:4px; background:rgba(16,10,5,.34);
   box-shadow:0 0 0 1px rgba(100,73,43,.7); }
 .bf-cast-name { display:block; color:#E6C04A; font-family:"Cinzel","Georgia",serif; font-size:13.5px; }
-.bf-cast-role { display:block; margin:1px 0 3px; color:#B99A6B; font-size:11px; letter-spacing:.5px; }
+.bf-cast-role { display:block; margin:1px 0 3px; color:#B99A6B; font-size:12px; letter-spacing:.5px; }
 .bf-cast-note { display:block; color:#DABE8D; font-size:12.5px; line-height:1.45; }
 /* Where the mission departs from the record. Deliberately quiet: it is a
    footnote, not a disclaimer banner. */
 .bf-histnote { margin:12px 0 0; padding:8px 11px; border-radius:4px; background:rgba(16,10,5,.3);
-  font-size:11.5px; line-height:1.45; color:#9C8A6B; text-align:left; }
+  font-size:12px; line-height:1.45; color:#B99A6B; text-align:left; }
 /* Full-bleed story page: campaign prologue and epilogue. Same title-card
    grammar as the briefing hero, with the prose given the whole panel. */
 .bf-story { text-align:left; }
@@ -253,7 +285,7 @@ const MENU_CSS = `
   background:rgba(16,10,5,.36); }
 .bf-quote p { margin:0; font-family:"Cinzel","Georgia",serif; font-size:14px; line-height:1.5;
   color:#F4E7C6; font-style:italic; }
-.bf-quote cite { display:block; margin-top:7px; font-size:11px; font-style:normal; color:#B99A6B;
+.bf-quote cite { display:block; margin-top:7px; font-size:12px; font-style:normal; color:#B99A6B;
   letter-spacing:.4px; }
 /* Story-page footer matches the briefing's sticky action row. */
 .bf-story-actions { position:sticky; bottom:-22px; display:flex; gap:10px; margin:18px 0 -22px;
@@ -262,21 +294,24 @@ const MENU_CSS = `
 /* Story entry points on the chapter list, above and below the chapters. */
 .bf-story-link { width:100%; margin:10px 0 0; font-size:14px; }
 @media (max-width:520px) {
-  .bf-menu-panel.wide { width:96vw; padding:22px 16px 20px; }
+  .bf-menu-panel.wide, .bf-menu-panel.setup { padding:22px 16px; }
+  .bf-menu.title { align-items:flex-end; justify-content:center; padding-left:calc(8px + var(--bf-safe-area-left,0px)); }
+  .bf-menu.title .bf-menu-panel { padding:20px 20px 16px; }
+  .bf-menu-name { font-size:42px; }
   .bf-scn { gap:9px; padding:7px 9px 7px 7px; }
-  .bf-scn .bf-scn-state { flex:0 0 auto; font-size:9.5px; letter-spacing:.45px; }
-  .bf-scn-meta { font-size:10px; }
+  .bf-scn .bf-scn-state { flex:0 0 auto; font-size:12px; letter-spacing:.45px; }
+  .bf-scn-meta { font-size:12px; }
   .bf-scn-thumb { flex-basis:52px; width:52px; height:38px; }
   .bf-act-title { font-size:14px; }
   .bf-act-years { flex:none; white-space:nowrap; }
-  .bf-chapter-kicker { font-size:10px; letter-spacing:.7px; }
+  .bf-chapter-kicker { font-size:12px; letter-spacing:.7px; }
   /* The bled hero art follows the panel's smaller padding. */
   .bf-camp-hero, .bf-chapter-art { margin-left:-16px; margin-right:-16px; }
   .bf-camp-hero, .bf-chapter-art { margin-top:-22px; }
   .bf-camp-hero-copy, .bf-chapter-art-copy { left:16px; right:16px; }
   .bf-camp-title { font-size:20px; }
   .bf-camp-hero-copy .bf-camp-title, .bf-chapter-art-copy .bf-menu-h { font-size:22px; }
-  .bf-camp-sub { font-size:11.5px; letter-spacing:1px; }
+  .bf-camp-sub { font-size:12px; letter-spacing:1px; }
   .bf-camp-action { text-align:left; }
   .bf-story-body { font-size:14px; }
   .bf-story-body p:first-child::first-letter { font-size:38px; }
@@ -286,8 +321,12 @@ const MENU_CSS = `
    compact cover + summary row so the active chapter and progress are visible
    together instead of sitting more than a viewport apart. */
 @media (max-height:520px) and (orientation:landscape) {
-  .bf-menu-panel { box-sizing:border-box; max-height:calc(100dvh - 12px); margin:6px 0; padding-top:18px; }
-  .bf-menu-panel.wide { width:min(920px,calc(100vw - 16px)); }
+  .bf-menu-panel { padding-top:18px; }
+  .bf-menu-panel.wide { width:min(920px,100%); }
+  .bf-menu-panel.setup { width:min(720px,100%); }
+  .bf-menu-name { font-size:38px; }
+  .bf-menu-sub { margin-bottom:12px; }
+  .bf-menu-btn { margin:8px 0; }
   .bf-menu-panel.wide > .bf-menu-h { font-size:26px; margin-bottom:5px; }
   .bf-menu-panel.wide > .bf-menu-sub { margin-bottom:10px; }
   .bf-camp-card { display:grid; grid-template-columns:minmax(230px,42%) minmax(0,1fr); min-height:184px; }
@@ -456,11 +495,18 @@ export function showMenu(
     let flow = opts.flow ?? initialFlow();
     const practice: PracticeSetup = {
       ...DEFAULT_PRACTICE_SETUP,
-      opponents: [...DEFAULT_PRACTICE_SETUP.opponents],
+      opponents: [defaultPracticeDifficulty()],
     };
+    /** Nothing finished, saved or won on this device yet. */
+    const isNewPlayer = (): boolean => shouldOfferTutorial({
+      completedScenarios: loadProgress().completed.length,
+      saves: listSaves().length,
+      practiceWon: loadFirstRun().practiceWon,
+    });
 
     const screen = document.createElement('div');
     screen.className = 'bf-menu';
+    screen.style.setProperty('--bf-title-art', `url("${TITLE_ARTWORK}")`);
     const panel = document.createElement('div');
     panel.className = 'bf-menu-panel';
     screen.appendChild(panel);
@@ -555,9 +601,12 @@ export function showMenu(
       if (text !== undefined) node.textContent = text;
       return node;
     };
-    const button = (label: string, cls: string, onClick: () => void, sub?: string): HTMLButtonElement => {
+    const button = (
+      label: string, cls: string, onClick: () => void, sub?: string, tag?: string,
+    ): HTMLButtonElement => {
       const b = el('button', `bf-menu-btn${cls ? ` ${cls}` : ''}`);
       b.appendChild(document.createTextNode(label));
+      if (tag) b.appendChild(el('span', 'bf-menu-tag', tag));
       if (sub) b.appendChild(el('span', 'bf-menu-note', sub));
       b.addEventListener('click', onClick);
       return b;
@@ -653,6 +702,7 @@ export function showMenu(
       const row = el('div', 'bf-seg');
       for (const item of items) {
         const b = el('button', item.id === active ? 'on' : '', item.label);
+        b.setAttribute('aria-pressed', String(item.id === active));
         b.addEventListener('click', () => pick(item.id));
         row.appendChild(b);
       }
@@ -702,6 +752,14 @@ export function showMenu(
       // Continue resumes the most recently saved slot and names it, so with
       // several campaigns in progress it is obvious which one this picks up.
       const recent = mostRecentSave();
+      const newPlayer = isNewPlayer();
+      if (newPlayer) {
+        panel.appendChild(button(
+          'Learn to play', 'primary',
+          () => done({ mode: 'scenario', scenarioId: TEACHING_SCENARIO_ID }),
+          teachingChapterLabel(),
+        ));
+      }
       if (recent) {
         panel.appendChild(button(
           'Continue', 'primary',
@@ -709,15 +767,18 @@ export function showMenu(
           resumeMenuLabel(recent),
         ));
       }
-      panel.appendChild(button('Play', recent ? '' : 'primary', () => dispatch({ kind: 'openPlay' })));
+      panel.appendChild(button('Play', recent || newPlayer ? '' : 'primary', () => dispatch({ kind: 'openPlay' })));
       panel.appendChild(button('Settings', 'ghost', () => dispatch({ kind: 'openSettings' })));
     };
 
     const renderPlay = (): void => {
       panel.append(
         el('h1', 'bf-menu-h', 'Play'),
-        button('Practice', '', () => dispatch({ kind: 'openPractice' }), 'skirmish vs bots on a random map'),
-        button('Campaign', '', () => dispatch({ kind: 'openCampaigns' }), campaignSubtitle()),
+        button(
+          'Campaign', '', () => dispatch({ kind: 'openCampaigns' }), campaignSubtitle(),
+          isNewPlayer() ? 'New? Start here' : undefined,
+        ),
+        button('Practice', '', () => dispatch({ kind: 'openPractice' }), 'A skirmish against computer opponents on a random map'),
         backButton(),
       );
     };
@@ -743,7 +804,7 @@ export function showMenu(
         String(practice.opponents.length) as '1' | '2' | '3',
         (id) => {
           const n = Number(id);
-          while (practice.opponents.length < n) practice.opponents.push('standard');
+          while (practice.opponents.length < n) practice.opponents.push(defaultPracticeDifficulty());
           practice.opponents.length = n;
           render(true);
         },
@@ -760,14 +821,12 @@ export function showMenu(
       const civBox = el('div', 'bf-civ');
       for (const civ of Object.values(gameData.civs)) {
         const card = el('button', `bf-civ-card${civ.id === practice.civ ? ' on' : ''}`);
-        card.append(
-          el('div', 'bf-civ-name', civ.name),
-          el('div', 'bf-civ-desc', civ.description),
-        );
+        card.setAttribute('aria-pressed', String(civ.id === practice.civ));
+        card.append(el('div', 'bf-civ-name', civ.name));
         card.addEventListener('click', () => { practice.civ = civ.id; render(true); });
         civBox.appendChild(card);
       }
-      panel.appendChild(civBox);
+      panel.append(civBox, el('div', 'bf-civ-desc', gameData.civs[practice.civ]?.description ?? ''));
 
       panel.appendChild(el('div', 'bf-menu-label', 'BANNER COLOR'));
       const colors = el('div', 'bf-colors');
@@ -781,13 +840,15 @@ export function showMenu(
       });
       panel.appendChild(colors);
 
-      panel.append(
+      const actions = el('div', 'bf-brief-actions');
+      actions.append(
+        backButton(),
         startMatchButton('Start match', PRACTICE_SLOT, () => done({
           mode: 'practice',
           setup: { ...practice, opponents: [...practice.opponents] },
         })),
-        backButton(),
       );
+      panel.appendChild(actions);
     };
 
     const renderCampaigns = (): void => {
@@ -1075,8 +1136,14 @@ export function showMenu(
     // -------------------------------------------------------------- dispatch
     const render = (preserveScroll = false): void => {
       const previousScrollTop = panel.scrollTop;
+      // Changing an option rebuilds the panel; keyboard focus stays on the
+      // option that was just used instead of dropping to the page.
+      const focusedButton = preserveScroll
+        ? [...panel.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1;
       panel.replaceChildren();
       const top: MenuScreen = currentScreen(flow);
+      screen.classList.toggle('title', top.id === 'title');
+      panel.classList.toggle('setup', top.id === 'practiceSetup');
       panel.classList.toggle(
         'wide',
         top.id === 'campaigns' || top.id === 'scenarioList' || top.id === 'briefing'
@@ -1118,6 +1185,7 @@ export function showMenu(
         case 'settings': renderSettings(); break;
       }
       panel.scrollTop = menuScrollTopAfterRender(previousScrollTop, preserveScroll);
+      if (focusedButton >= 0) panel.querySelectorAll('button')[focusedButton]?.focus({ preventScroll: true });
     };
 
     render();

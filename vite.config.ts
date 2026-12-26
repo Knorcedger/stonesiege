@@ -21,6 +21,24 @@ export default defineConfig({
     outDir: path.resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
     target: 'es2022',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Without this the group swallows shared modules, and the title page
+          // would load every campaign before showing the menu.
+          includeDependenciesRecursively: false,
+          groups: [
+            // The rules sit below everything else and import nothing from it. Without a
+            // file of their own they can share one with code that imports the campaigns,
+            // and the two files then import each other and may run in the wrong order.
+            { name: 'rules', test: /packages[\\/](?:sim|data|ai)[\\/]/ },
+            // Campaign scripts are mostly prose. In a file of their own they stay
+            // cached when only the game code changes.
+            { name: 'campaigns', test: /packages[\\/]scenarios[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 5199,

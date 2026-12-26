@@ -70,7 +70,9 @@ No naval/docks in v1 (roadmap).
 ground / a resource / an enemy to set it (shown as a flag; tap the flag control to clear).
 Newly produced units walk to the rally. A rally on a **resource auto-tasks new villagers to
 gather it** (the classic TC-rally-onto-berries loop); a rally on an **enemy unit or building
-sends new military out on attack-move** toward it. With no rally set, new units step just
+sends new military out on attack-move** toward it. Orders and rallies onto a resource remembered
+under the fog never reveal that it is gone: workers walk there, then take the nearest one of the
+same kind, or stop on the spot. With no rally set, new units step just
 outside the building's footprint and idle there.
 
 ## Units (v1 roster) — line upgrades like AoE2
@@ -132,6 +134,10 @@ against Paladins), 2-tier scout line, 2-tier skirmisher line matching AoE2's two
   - **Villagers never auto-engage.** Attacked villagers flee toward the nearest TC/tower and
     garrison if there's room (otherwise they keep their task); they fight only on an explicit
     command.
+    A lone raider scares only the villager it hits; two or more enemy soldiers nearby alarm the
+    surrounding settlement. Villagers who fled inside come back out about 9 seconds after the
+    last threat near the shelter and resume their job, or similar work beside it. Villagers
+    garrisoned by hand or by the Town Center's bell stay until ordered out.
   - **Monks never auto-convert** — conversion is always an explicit command, so faith is never
     drained by accident. Idle monks auto-heal the nearest wounded friendly in range.
   - **Mangonels hold fire** whenever a friendly unit is inside the blast area of the shot they
@@ -168,7 +174,8 @@ reference, then balanced by playtesting loops.
   late-game 100-pop battle the viewport may contain zero empty terrain, and panning must never
   depend on finding some. One-finger drag on empty terrain also pans. Pinch to zoom (3 fixed
   zoom steps, crisp pixel scaling). On desktop, moving the pointer to any viewport edge scrolls
-  continuously in that direction.
+  continuously in that direction (a Settings toggle turns this off); it stops when the pointer
+  leaves the window or the match is paused. One wheel notch or trackpad swipe is one zoom step.
 - **Selection**: tap a unit/building = select, applied **instantly on the first tap** (no
   double-tap wait penalizing the most common action); a second tap on the same unit within the
   double-tap window *expands* the selection to all of that type on screen. Band-select =
@@ -182,17 +189,20 @@ reference, then balanced by playtesting loops.
   becomes "tap with intent inferred". Intent
   inference uses a tap-slop radius with snap priority **enemy unit > resource/Gaia > own
   building > ground**, so fat fingers resolve toward the likeliest target. Every issued
-  command shows a brief **undo toast** (~2 s) that reverts the order — the mis-tap safety net.
+  command shows an **undo toast** (~5 s) that reverts the order — the mis-tap safety net; other
+  notices appear separately and never replace it.
   A move order also shows a short descending arrow at its exact ground destination.
 - Long-press (held in place, with a selection) = attack-move / alternate command menu;
-  long-press-then-drag on ground = band-select (above).
+  long-press-then-drag on ground = band-select (above). A ring at the finger, and a light vibration
+  where the device supports it, shows that the hold has registered.
 - **Rally points**: with a production building selected, tap the **Rally** flag button first,
   then tap ground/resource/enemy to set its destination (see Buildings for behavior).
 - HUD: top resource + pop bar with a top-right **elapsed match clock** (simulation time, so it
   freezes while paused), plus an **idle-villager button** (badge shows the idle
   count; tapping cycles through idle villagers, centering the camera with the command card
-  ready — the touch answer to AoE2's `.` hotkey) and an **idle-military** equivalent;
-  bottom-left minimap (tap to jump; shows alerts and idle-military markers); bottom command
+  ready — the touch answer to AoE2's `.` hotkey) and an **idle-military** equivalent
+  (holding it selects the whole army);
+  bottom-left minimap (tap to jump, drag to pan; shows alerts and idle-military markers); bottom command
   card (train/build/research grid with progress + queue). Selecting any owned building,
   including passive Houses and wall pieces, shows its details and destroy control. A selected
   villager shows the type and amount of resources currently carried. Desktop right-click on the
@@ -205,7 +215,11 @@ reference, then balanced by playtesting loops.
   becomes solid and its builders begin work.
 - **Control groups** via saved-selection chips (mobile answer to ctrl+1): with units selected,
   **long-press an empty chip to save** the group; long-press an occupied chip to overwrite it;
-  tap a chip to reselect (tap again to center the camera on the group).
+  tap a chip to reselect (tap again to center the camera on the group). On a keyboard, Ctrl+1–4
+  saves and 1–4 selects; `.` cycles idle villagers, `H` goes to the Town Center, and Shift adds to
+  the selection.
+- **First run**: until something has been played, the title's main action is the teaching chapter
+  (the first Wallace chapter). Practice defaults to Beginner until the first practice win.
 - **Production speed** in Settings offers **1× / 2× / 4×** (default **2×**) and applies
   globally to construction, troop training, research, age advancement, and upgrades. It never
   changes movement, gathering, repair, or combat timing. In-match changes enter the deterministic

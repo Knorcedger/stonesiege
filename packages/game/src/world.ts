@@ -16,12 +16,18 @@ import type { GameAssets, ResolvedFrame } from './assets';
 import {
   animForActivity, animFrameIndex, attackSwingFrameIndex, buildingFrameCandidates,
   facingFromDelta, heroAccentFor, heroTintFor, isHeroUnit, unitRig, villagerWorkAnim,
+  walkFrameIndex, walkStepTiles,
   HERO_DRAW_SCALE, UNSEEN_FARM_FRAME, type AnimName, type BuildingArtChoice,
 } from './frames';
 import { hasActiveRally } from './hud/cardModel';
 import { GAIA_NEUTRAL_COLOR, type ColorAccent } from './recolor';
 import { HALF_H, HALF_W, tileToWorld, worldToTile } from './camera';
 import { getSettings } from './settings';
+import {
+  CAST_SHADOW_ALPHA, CONTACT_SHADOW_ALPHA, SHADOW_TEXTURE_SIZE,
+  castShadowTransform, plotShadowTexture, roundShadowTexture,
+} from './groundDetail';
+import { attackLunge, attackStyle, drawBuildingOwner, drawUnitOwner } from './combatLook';
 import { tileVisibility } from './fog';
 import { PlayerResourceMemory } from './resourceMemory';
 
@@ -288,8 +294,23 @@ export function buildingArtKey(
   return `${colorIdx ?? 'none'}|${accent?.id ?? ''}|${joinKey}${candidates.join('|')}`;
 }
 
+const HIT_TINT = { unit: 0xffb09c, building: 0xffd2c4 } as const;
+
+/** A walking unit that has not moved for this many ticks stands instead. */
+const STANDSTILL_TICKS = 5;
+
 export interface EntityView extends WallJoinedArt {
   root: Container;
+  /** Ground shadows, in the layer below every entity so they never darken a neighbour. */
+  shadow: Container;
+  contactShadow: Sprite;
+  /** The sprite's own silhouette laid on the ground; hidden for buildings. */
+  castShadow: Sprite;
+  /** Owner's colour on the ground: a disc under troops, a kerb around buildings. */
+  ownerGround: Graphics;
+  /** Banner or shield worn by a finished building; created on first use. */
+  ownerMark: Graphics | null;
+  lastOwnerKey: string;
   ring: Graphics;
   /** Independent gate leaf/portcullis layer, drawn behind the permanent arch. */
   gateDoor: Sprite;
@@ -299,6 +320,11 @@ export interface EntityView extends WallJoinedArt {
   lastFrameKey: string;
   lastAnim: AnimName | '';
   animStartTick: number;
+  /** Ground covered since the walk began (tiles), and the clock it was measured to. */
+  walked: number;
+  walkClock: number;
+  /** Last time the unit actually moved, on the same clock. */
+  lastStepTick: number;
   lastHpKey: string;
   lastRingKey: string;
   /** Facing derived from the real movement vector, avoiding NW/NE flicker on near-north paths. */
@@ -417,6 +443,8 @@ interface GhostRecord {
 
 interface GhostView extends WallJoinedArt {
   root: Container;
+  ownerGround: Graphics;
+  ownerMark: Graphics;
   lastFrameKey: string;
 }
 
@@ -433,6 +461,7 @@ export class WorldLayer {
 
   /** Faint ground circles for the selected military units' true auto-acquire radius. */
   private aggroLayer = new Container();
+  private shadowLayer = new Container();
   private aggroViews = new Map<EntityId, { graphic: Graphics; range: number }>();
   private views = new Map<EntityId, EntityView>();
   private ghostViews = new Map<EntityId, GhostView>();
@@ -462,7 +491,6 @@ export class WorldLayer {
   private fadePass = 0;
   private fadeOccluderRect: WorldRect = { left: 0, right: 0, top: 0, bottom: 0 };
   /** Sim tick the resource memory was last refreshed for (-1 = never). */
-  private resourceMemoryTick = -1;
   private readonly seenScratch = new Set<EntityId>();
   /** Views of the units drawn this frame — the fade pass reads nothing else. */
   private readonly visibleUnitsScratch: EntityView[] = [];
@@ -475,7 +503,9 @@ export class WorldLayer {
     private resourceMemory: PlayerResourceMemory = new PlayerResourceMemory(humanPlayer),
   ) {
     this.container.sortableChildren = true;
+    this.shadowLayer.zIndex = -2e9; // on the ground, under everything that stands on it
     this.aggroLayer.zIndex = -1e9; // below every entity, above terrain
+    this.container.addChild(this.shadowLayer);
     this.rallyOverlay.addChild(this.rallyFlags);
     this.container.addChild(this.aggroLayer);
   }
@@ -551,7 +581,7 @@ export class WorldLayer {
 
       let view = this.views.get(e.id);
       if (!visible || this.offCamera(displayed, alpha, worldView)) {
-        if (view) view.root.visible = false;
+        if (view) hideView(view);
         continue;
       }
       if (!view) {
@@ -559,6 +589,7 @@ export class WorldLayer {
         this.views.set(e.id, view);
       }
       view.root.visible = true;
+      view.shadow.visible = true;
       this.updateView(state, displayed!, view, alpha, tickFloat);
       // Garrisoned occupants never reach here: they are hidden above.
       if (displayed!.kind === 'unit' && displayed!.hp > 0 && displayed!.activity !== 'dying') {
@@ -570,7 +601,7 @@ export class WorldLayer {
       seen.add(remembered.id);
       let view = this.views.get(remembered.id);
       if (this.offCamera(remembered, alpha, worldView)) {
-        if (view) view.root.visible = false;
+        if (view) hideView(view);
         continue;
       }
       if (!view) {
@@ -578,6 +609,7 @@ export class WorldLayer {
         this.views.set(remembered.id, view);
       }
       view.root.visible = true;
+      view.shadow.visible = true;
       this.updateView(state, remembered, view, alpha, tickFloat);
     }
 
@@ -587,6 +619,7 @@ export class WorldLayer {
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {
         view.root.destroy({ children: true });
+        view.shadow.destroy({ children: true });
         this.views.delete(id);
         this.selection.delete(id);
       }
@@ -767,7 +800,7 @@ export class WorldLayer {
       // Garrisoned units sit at their host building's anchor but are not drawn —
       // they must never steal a tap aimed at the building itself.
       if (!visible || displayed!.activity === 'dying' || displayed!.garrisonedIn !== undefined) continue;
-      const d = entityPickDistance(displayed!, wx, wy);
+      const d = entityPickDistance(displayed!, wx, wy, this.views.get(e.id)?.spriteTopPx);
       if (d <= slop) results.push({ entity: displayed!, dist: d });
     }
     for (const remembered of this.resourceMemory.hiddenMissing(state)) {
@@ -819,9 +852,7 @@ export class WorldLayer {
    * once per tick and reuse the result.
    */
   private syncResourceMemory(state: GameState): void {
-    if (state.tick === this.resourceMemoryTick) return;
-    this.resourceMemoryTick = state.tick;
-    this.resourceMemory.refresh(state);
+    this.resourceMemory.sync(state);
   }
 
   private tileVis(vis: Uint8Array | null, state: GameState, tx: number, ty: number): number {
@@ -839,9 +870,13 @@ export class WorldLayer {
     sprite.tint = GHOST_TINT;
     cornerSprite.tint = GHOST_TINT;
     root.alpha = GHOST_ALPHA;
-    root.addChild(cornerSprite, sprite, cornerPrimaryMask, cornerSecondaryMask);
+    const ownerGround = new Graphics();
+    const ownerMark = new Graphics();
+    root.addChild(
+      ownerGround, cornerSprite, sprite, ownerMark, cornerPrimaryMask, cornerSecondaryMask,
+    );
     this.container.addChild(root);
-    return { root, sprite, cornerSprite, cornerPrimaryMask, cornerSecondaryMask, lastFrameKey: '' };
+    return { root, ownerGround, ownerMark, sprite, cornerSprite, cornerPrimaryMask, cornerSecondaryMask, lastFrameKey: '' };
   }
 
   private createView(): EntityView {
@@ -860,10 +895,19 @@ export class WorldLayer {
       cornerPrimaryMask, cornerSecondaryMask,
     );
     this.container.addChild(root);
+    const shadow = new Container();
+    const contactShadow = new Sprite(roundShadowTexture());
+    contactShadow.anchor.set(0.5);
+    contactShadow.tint = 0x000000;
+    const castShadow = new Sprite();
+    castShadow.tint = 0x000000;
+    const ownerGround = new Graphics();
+    shadow.addChild(castShadow, contactShadow, ownerGround);
+    this.shadowLayer.addChild(shadow);
     return {
-      root, ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
+      root, shadow, contactShadow, castShadow, ownerGround, ownerMark: null, lastOwnerKey: '', ring, cornerSprite, cornerPrimaryMask, cornerSecondaryMask,
       sprite, gateDoor, gateOpenProgress: 0, gateLastTickFloat: 0, hpBar,
-      lastFrameKey: '', lastAnim: '', animStartTick: 0, lastHpKey: '', lastRingKey: '', spriteTopPx: 0,
+      lastFrameKey: '', lastAnim: '', animStartTick: 0, walked: 0, walkClock: 0, lastStepTick: 0, lastHpKey: '', lastRingKey: '', spriteTopPx: 0,
       renderFacing: 0,
       carry: null, lastCarryKey: '', badge: null, badgeText: null, lastBadgeKey: '',
       heroStar: null, lastHeroStarKey: '',
@@ -969,7 +1013,8 @@ export class WorldLayer {
 
   private updateView(state: GameState, e: Entity, view: EntityView, alpha: number, tickFloat: number): void {
     const pos = this.readWorldPos(e, alpha);
-    view.root.position.set(Math.round(pos.x), Math.round(pos.y));
+    // Quarter pixels: whole ones made slow units visibly hop on dense phone screens.
+    view.root.position.set(Math.round(pos.x * 4) / 4, Math.round(pos.y * 4) / 4);
     view.root.zIndex = artZIndex(
       e.defId, e.kind === 'building' ? e.buildProgress ?? 1000 : undefined, pos.y,
     );
@@ -1030,12 +1075,13 @@ export class WorldLayer {
       }
       // Trimmed visible top (frames carry transparent headroom): overlays like
       // the health bar must anchor to pixels, not the texture rect.
-      view.spriteTopPx = Math.round(
-        (this.assets.contentTopPx(resolvedName) - frame.anchorY * frame.texture.height)
-          * frame.renderScale * artScale.y,
-      );
+      view.spriteTopPx = this.artTopPx(resolvedName, frame, artScale);
+      placeShadow(e, view);
       view.lastFrameKey = key;
     }
+    view.shadow.position.copyFrom(view.root.position);
+    this.drawOwner(state, e, view);
+    this.applyAttackMotion(state, e, view, alpha, tickFloat);
     const gateOpen = e.defId === 'gate' && this.openGates.has(e.id);
     if (view.gateDoor.visible) {
       const elapsed = view.gateLastTickFloat === 0
@@ -1051,12 +1097,10 @@ export class WorldLayer {
     view.sprite.alpha = sprAlpha;
     view.cornerSprite.alpha = sprAlpha;
     view.gateDoor.alpha = sprAlpha;
-    // damage-taken red blink (attackImpact recorded in onSimEvents), else the hero
-    // tint. The blink deliberately wins: a hero being hurt is the more urgent read,
-    // and the accent returns the moment the blink expires.
+    // damage-taken red blink (attackImpact recorded in onSimEvents)
     const tint = (this.damagedUntil.get(e.id) ?? 0) > tickFloat
-      ? 0xff8070
-      : (e.kind === 'unit' ? heroTintFor(e.defId) : undefined) ?? 0xffffff;
+      ? HIT_TINT[e.kind === 'building' ? 'building' : 'unit']
+      : 0xffffff;
     view.sprite.tint = tint;
     view.cornerSprite.tint = tint;
     view.gateDoor.tint = tint;
@@ -1066,6 +1110,63 @@ export class WorldLayer {
     this.drawHpBar(e, view);
     this.updateCarryIcon(e, view);
     this.updateGarrisonBadge(e, view);
+  }
+
+  private artTopPx(name: string, frame: ResolvedFrame, artScale: ArtScale): number {
+    return Math.round(
+      (this.assets.contentTopPx(name) - frame.anchorY * frame.texture.height)
+        * frame.renderScale * artScale.y,
+    );
+  }
+
+  /** Whose is it? Gaia and resources wear nothing; everything else shows its owner. */
+  private drawOwner(state: GameState, e: Entity, view: EntityView): void {
+    const color = e.player === GAIA || e.kind === 'resource' || e.activity === 'dying'
+      ? undefined : state.players[e.player]?.setup.color;
+    const progress = e.buildProgress ?? 1000;
+    const key = color === undefined ? ''
+      : e.kind === 'building'
+        ? `${color}:${e.defId}:${progress >= 1000 ? 1 : 0}:${view.spriteTopPx}`
+        : `${color}:${e.defId}`;
+    if (key === view.lastOwnerKey) return;
+    view.lastOwnerKey = key;
+    view.ownerGround.visible = color !== undefined;
+    if (view.ownerMark) view.ownerMark.visible = color !== undefined;
+    if (color === undefined) return;
+    const ramp = this.assets.getPlayerRampCss(color);
+    if (e.kind !== 'building') {
+      drawUnitOwner(view.ownerGround, (gameData.units[e.defId]?.speed ?? 0) > 1.1, ramp);
+      return;
+    }
+    if (!view.ownerMark) {
+      view.ownerMark = new Graphics();
+      view.root.addChildAt(view.ownerMark, view.root.getChildIndex(view.hpBar));
+    }
+    drawBuildingOwner(view.ownerGround, view.ownerMark, {
+      defId: e.defId, progress, tileX: e.tileX, tileY: e.tileY, spriteTopPx: view.spriteTopPx,
+    }, ramp);
+  }
+
+  /** Throw the body at its target on the blow; the feet and overlays stay put. */
+  private applyAttackMotion(
+    state: GameState, e: Entity, view: EntityView, alpha: number, tickFloat: number,
+  ): void {
+    let dx = 0;
+    let dy = 0;
+    const blow = e.kind === 'unit' && e.activity !== 'dying' ? this.lastSwingTick.get(e.id) : undefined;
+    const reach = blow === undefined
+      ? 0 : attackLunge(attackStyle(e.defId), (tickFloat - blow) / TICKS_PER_SECOND);
+    const target = reach !== 0 && e.targetId !== undefined ? state.entities.get(e.targetId) : undefined;
+    if (target) {
+      // readWorldPos returns a shared scratch point: root already holds our own.
+      const at = this.readWorldPos(target, alpha);
+      const vx = at.x - view.root.position.x;
+      const vy = at.y - view.root.position.y;
+      const length = Math.hypot(vx, vy) || 1;
+      dx = (vx / length) * reach;
+      dy = (vy / length) * reach;
+    }
+    view.sprite.position.set(dx, dy);
   }
 
   /**
@@ -1172,12 +1273,19 @@ export class WorldLayer {
     const { spriteId, prefix } = unitRig(e.defId);
     const workTargetId = e.intent?.kind === 'gather' ? e.intent.targetId : e.targetId;
     const workTarget = workTargetId === undefined ? undefined : state.entities.get(workTargetId);
-    const anim = e.defId === 'villager'
+    let anim = e.defId === 'villager'
       ? villagerWorkAnim(e.activity, workTarget?.defId)
       : animForActivity(e.activity, false);
     if (anim !== view.lastAnim) {
       view.lastAnim = anim;
       view.animStartTick = tickFloat;
+      view.walked = 0;
+      view.walkClock = view.lastStepTick = tickFloat;
+    }
+    if (anim === 'walk') {
+      this.advanceWalk(e, view, tickFloat);
+      // Held up by the crowd or still waiting for a route: stand, don't march on the spot.
+      if (tickFloat - view.lastStepTick > STANDSTILL_TICKS) anim = 'idle';
     }
     const countKey = `${prefix}/${spriteId}/${anim}/0`;
     let count = this.frameCounts.get(countKey);
@@ -1209,8 +1317,23 @@ export class WorldLayer {
       return { candidates: [`${prefix}/${spriteId}/${anim}/${view.renderFacing}/${swingFrame}`], alpha: 1 };
     }
     const ageSec = (tickFloat - view.animStartTick) / TICKS_PER_SECOND;
-    const frame = animFrameIndex(anim, ageSec, count);
+    const frame = anim === 'walk'
+      ? walkFrameIndex(view.walked, walkStepTiles(gameData.units[e.defId]?.classes), count)
+      : animFrameIndex(anim, ageSec, count);
     return { candidates: [`${prefix}/${spriteId}/${anim}/${view.renderFacing}/${frame}`], alpha: 1 };
+  }
+
+  /** Add the ground covered since the last drawn frame to the unit's stride. */
+  private advanceWalk(e: Entity, view: EntityView, tickFloat: number): void {
+    const elapsed = Math.max(0, Math.min(TICKS_PER_SECOND, tickFloat - view.walkClock));
+    view.walkClock = tickFloat;
+    const prev = this.prevPos.get(e.id);
+    const cur = this.curPos.get(e.id);
+    if (!prev || !cur) return;
+    const perTick = Math.hypot(cur.x - prev.x, cur.y - prev.y) / FP;
+    if (perTick === 0) return;
+    view.walked += perTick * elapsed;
+    view.lastStepTick = tickFloat;
   }
 
   private drawRing(e: Entity, view: EntityView): void {
@@ -1371,6 +1494,12 @@ export class WorldLayer {
             view, frame, artScaleForFrame(g.defId, resolvedName), g.mirrored, g.corner,
           );
           view.root.alpha = GHOST_ALPHA * choice.alpha;
+          if (colorIdx !== undefined) {
+            drawBuildingOwner(view.ownerGround, view.ownerMark, {
+              defId: g.defId, progress: g.progress, tileX: g.tileX, tileY: g.tileY,
+              spriteTopPx: this.artTopPx(resolvedName, frame, artScaleForFrame(g.defId, resolvedName)),
+            }, this.assets.getPlayerRampCss(colorIdx));
+          }
         }
         view.root.position.set(Math.round(g.wx), Math.round(g.wy));
         view.root.zIndex = artZIndex(g.defId, g.progress, g.wy);
@@ -1412,8 +1541,14 @@ export function isHiddenInHost(e: Entity): boolean {
  * Approximate distance from a pointer to an entity's selectable visual body.
  * A building interior stays selectable, but never receives a huge negative score:
  * a directly clicked unit standing on a farm/building must sort ahead of its host plot.
+ *
+ * `spriteTopPx` is the drawn figure's top above its feet (negative). A hit on the
+ * figure above the disc at its feet counts, but only a direct one: extending the
+ * tap tolerance up there too would turn orders given just behind an army into
+ * selections. It scores below the disc's centre, so a unit clicked on the feet
+ * beats the head of one standing in front of it.
  */
-export function entityPickDistance(e: Entity, wx: number, wy: number): number {
+export function entityPickDistance(e: Entity, wx: number, wy: number, spriteTopPx = 0): number {
   if (e.kind === 'building') {
     const tile = worldToTile(wx, wy);
     const size = gameData.buildings[e.defId]?.size ?? 1;
@@ -1424,8 +1559,16 @@ export function entityPickDistance(e: Entity, wx: number, wy: number): number {
   }
   const p = tileToWorld(e.x / FP, e.y / FP);
   const bodyCy = p.y - (e.kind === 'unit' ? 12 : 8);
-  return Math.hypot(wx - p.x, wy - bodyCy) - 12;
+  const disc = Math.hypot(wx - p.x, wy - bodyCy) - 12;
+  if (e.kind === 'unit' && wy < bodyCy && wy >= p.y + spriteTopPx) {
+    const beside = Math.abs(wx - p.x) - UPPER_BODY_HALF_W;
+    if (beside <= 0) return Math.min(disc, beside);
+  }
+  return disc;
 }
+
+/** Half-width (world px) of a figure above the disc at its feet: torso and head, not the weapon. */
+const UPPER_BODY_HALF_W = 9;
 
 const TILE_W_SAFE = HALF_W * 2;
 
@@ -1446,6 +1589,67 @@ export function buildingHpBarY(spriteTopPx: number): number {
 export function unitHpBarY(defId: string, spriteTopPx: number): number {
   const base = -34;
   return isHeroUnit(defId) ? Math.min(base, Math.round(spriteTopPx) - 4) : base;
+}
+
+function hideView(view: EntityView): void {
+  view.root.visible = false;
+  view.shadow.visible = false;
+}
+
+/** Contact-shadow half-extents (world px) for things that stand on one spot. */
+function contactRadius(e: Entity): readonly [number, number] {
+  if (e.kind === 'resource') {
+    if (e.stump) return [9, 4.5];
+    switch (e.defId) {
+      case 'tree': return [17, 8];
+      case 'goldMine': case 'stoneMine': return [30, 15];
+      case 'berryBush': return [21, 10];
+      default: return [13, 6];
+    }
+  }
+  return (gameData.units[e.defId]?.speed ?? 0) > 1.1 ? [17, 8] : [11, 5.5];
+}
+
+/**
+ * Seat the current artwork on the ground. Units, animals and trees lay their own
+ * silhouette down to the right over a soft contact patch; buildings, whose art
+ * already includes a plot, get a feathered diamond instead, because shearing a
+ * floor as if it stood upright would smear it. Runs only when the frame changes.
+ */
+function placeShadow(e: Entity, view: EntityView): void {
+  const unit = 2 / SHADOW_TEXTURE_SIZE;
+  if (e.kind === 'building') {
+    view.castShadow.visible = false;
+    // Fields and bare foundations are flush with the ground and cast nothing.
+    const progress = e.buildProgress ?? 1000;
+    view.contactShadow.visible = e.defId !== 'farm' && progress >= 250;
+    const size = gameData.buildings[e.defId]?.size ?? 1;
+    const reach = progress < 1000 ? 5 : 9 + size * 3;
+    view.contactShadow.texture = plotShadowTexture();
+    view.contactShadow.alpha = CONTACT_SHADOW_ALPHA;
+    view.contactShadow.scale.set(
+      (size * HALF_W + reach) * unit, (size * HALF_H + reach * 0.5) * unit,
+    );
+    view.contactShadow.position.set(reach, 0);
+    return;
+  }
+  const [rx, ry] = contactRadius(e);
+  view.contactShadow.visible = true;
+  view.contactShadow.texture = roundShadowTexture();
+  view.contactShadow.alpha = CONTACT_SHADOW_ALPHA + 0.16;
+  view.contactShadow.scale.set(rx * unit, ry * unit);
+  view.contactShadow.position.set(2, 0);
+
+  // Mines, bushes and stumps are low mounds: the contact patch is their shadow.
+  const upright = e.kind === 'unit' || (e.defId === 'tree' && !e.stump);
+  view.castShadow.visible = upright && e.activity !== 'dying';
+  if (!view.castShadow.visible) return;
+  const cast = castShadowTransform(view.sprite.scale.y);
+  view.castShadow.texture = view.sprite.texture;
+  view.castShadow.anchor.copyFrom(view.sprite.anchor);
+  view.castShadow.scale.set(view.sprite.scale.x, cast.scaleY);
+  view.castShadow.skew.set(cast.skewX, 0);
+  view.castShadow.alpha = CAST_SHADOW_ALPHA;
 }
 
 /** Compact building bars: exactly half the old near-full-footprint width. */

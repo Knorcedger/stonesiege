@@ -9,13 +9,13 @@ StoneSiege is a playable single-player RTS in **alpha**. The public browser buil
 | Area | State |
 |---|---|
 | Browser build | Public at [play.stonesiegegame.com](https://play.stonesiegegame.com) |
-| Android | Version 0.1.2, build 7 configured for Google Play internal testing |
-| iOS | Version 0.1.2, build 6 configured for TestFlight internal testing |
+| Android | Version 0.1.3, build 8 configured for Google Play internal testing |
+| iOS | Version 0.1.3, build 7 configured for TestFlight internal testing |
 | Website | Live at [stonesiegegame.com](https://stonesiegegame.com) |
 | Repository | Public at [github.com/Knorcedger/stonesiege](https://github.com/Knorcedger/stonesiege) |
 | Accounts, ads, purchases | None in the current build |
 
-The current store builds have no accounts, advertising, cross-app tracking, purchases, or push notifications. They can report anonymous gameplay statistics to the first-party StoneSiege service — app launches, menu screens, and match start/resume/end with outcome, duration, setup, match statistics, platform, and app version. No cookie, advertising identifier, persistent person/device identifier, or IP address is stored. A random session ID is discarded when the app closes; a separate match ID joins only one match lifecycle. Raw events are retained for up to two years on Railway/MongoDB Atlas infrastructure. Players can turn reporting off under **Settings → Share anonymous gameplay stats**, after which no gameplay analytics request is sent. Campaign progress, settings, and resumable matches remain on-device. This must be reassessed before any further online feature or SDK is added.
+The current store builds have no accounts, advertising, cross-app tracking, purchases, or push notifications. They can report anonymous gameplay statistics to the first-party StoneSiege service — app launches, menu screens, and match start/resume/end with outcome, duration, setup, match statistics, platform, and app version. No cookie, advertising identifier, persistent person/device identifier, or IP address is stored. A random session ID is discarded when the app closes; a separate match ID joins only one match lifecycle. Raw events are retained for up to two years on Hetzner/MongoDB Atlas infrastructure. Players can turn reporting off under **Settings → Share anonymous gameplay stats**, after which no gameplay analytics request is sent. Campaign progress, settings, and resumable matches remain on-device. This must be reassessed before any further online feature or SDK is added.
 
 ## What is playable
 

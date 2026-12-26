@@ -228,6 +228,37 @@ describe('movement', () => {
     expect(unit.tileY).toBe(2);
   });
 
+  it('sets a whole army off together on a full-size map', () => {
+    const entities: ScenarioStart['entities'] = [];
+    for (let i = 0; i < 60; i++) {
+      entities.push({ defId: 'militia', player: 1, tileX: 10 + (i % 10), tileY: 12 + Math.floor(i / 10) });
+    }
+    const game = createGame(scenarioConfig(12, grassMap(168, 168), entities, [player()]));
+    const ids = entitiesOf(game.state.entities, 1, 'militia').map((unit) => unit.id);
+    game.advance([{
+      kind: 'move', player: 1, units: ids, x: fp(140), y: fp(120), formation: 'rectangle',
+    }]);
+    for (let tick = 0; tick < 10; tick++) game.advance([]);
+    // Every soldier has a route within half a second of the order.
+    const motion = (game.state as SimState).motion;
+    expect(ids.filter((id) => !motion.get(id)?.path)).toEqual([]);
+  });
+
+  it('still finds the way when it leads away from the target first', () => {
+    // A wall of water opens only at the bottom, behind the walker.
+    const map = grassMap(60, 60);
+    for (let y = 0; y < 50; y++) map.terrain[y * 60 + 30] = map.terrainIds.indexOf('water');
+    const game = createGame(scenarioConfig(13, map, [
+      { defId: 'militia', player: 1, tileX: 25, tileY: 20 },
+    ], [player()]));
+    const unit = entitiesOf(game.state.entities, 1, 'militia')[0];
+    game.advance([{ kind: 'move', player: 1, units: [unit.id], x: fp(35) + FP / 2, y: fp(20) + FP / 2 }]);
+    let ticks = 0;
+    while (unit.activity === 'moving' && ticks < 3_000) { game.advance([]); ticks++; }
+    expect(unit.tileX).toBe(35);
+    expect(unit.tileY).toBe(20);
+  });
+
   it('drops superseded path searches during repeated command churn', () => {
     const entities: ScenarioStart['entities'] = [];
     for (let i = 0; i < 40; i++) {
@@ -238,7 +269,10 @@ describe('movement', () => {
         tileY: 6 + Math.floor(i / 8),
       });
     }
-    const game = createGame(scenarioConfig(11, grassMap(192, 192), entities, [player()]));
+    // One gap in a river, far off the straight line, keeps the searches running for several ticks.
+    const map = grassMap(192, 192);
+    for (let y = 1; y < 192; y++) map.terrain[y * 192 + 100] = map.terrainIds.indexOf('water');
+    const game = createGame(scenarioConfig(11, map, entities, [player()]));
     const ids = entitiesOf(game.state.entities, 1, 'militia').map((unit) => unit.id);
     const redirected = ids.slice(0, ids.length / 2);
     const stillOnFirstOrder = ids.slice(ids.length / 2);

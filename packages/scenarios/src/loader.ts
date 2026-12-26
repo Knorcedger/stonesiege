@@ -72,6 +72,34 @@ function defExists(data: GameData, defId: string): boolean {
   return defId in data.units || defId in data.buildings || defId in data.resources;
 }
 
+/** How far, in tiles, a villager may be placed from a farm or resource and still count as at work on it. */
+const AT_WORK = 2.5;
+
+/**
+ * Villagers a chapter places on or beside their work start working it, instead of standing
+ * idle in the fields until told. One worker per farm; computer players direct their own.
+ */
+function putToWork(
+  entities: ScenarioStart['entities'], players: ScenarioPlayer[], data: GameData,
+): ScenarioStart['entities'] {
+  const claimed = new Set<number>();
+  return entities.map((worker) => {
+    if (!players[worker.player - 1]?.isHuman || !data.units[worker.defId]?.gather) return worker;
+    let best = -1;
+    let bestGap = AT_WORK * AT_WORK;
+    entities.forEach((site, index) => {
+      const isFarm = site.defId === 'farm' && site.player === worker.player;
+      if (claimed.has(index) || !(isFarm || (site.player === 0 && data.resources[site.defId]))) return;
+      const half = isFarm ? 1 : 0; // farms are placed by their top-left tile
+      const gap = (site.tileX + half - worker.tileX) ** 2 + (site.tileY + half - worker.tileY) ** 2;
+      if (gap <= bestGap) { best = index; bestGap = gap; }
+    });
+    if (best < 0) return worker;
+    if (entities[best].defId === 'farm') claimed.add(best);
+    return { ...worker, works: best };
+  });
+}
+
 /** Resolve a ScenarioDef into a sim-ready ScenarioStart + host metadata. Throws on any invalid input. */
 export function loadScenario(def: ScenarioDef, data: GameData = gameData): LoadedScenario {
   const errors: string[] = [];
@@ -361,7 +389,7 @@ export function loadScenario(def: ScenarioDef, data: GameData = gameData): Loade
 
   // ---------- build ScenarioStart ----------
   const gameMap: GameMap = { width, height, terrain, terrainIds };
-  const entities: ScenarioStart['entities'] = [
+  const entities: ScenarioStart['entities'] = putToWork([
     // authored entities first (refs early, deterministic ids), then map-token gaia objects
     ...def.entities.map((e) => ({
       defId: e.def, player: e.player, tileX: e.x, tileY: e.y,
@@ -371,7 +399,7 @@ export function loadScenario(def: ScenarioDef, data: GameData = gameData): Loade
       ...(e.amountLeft !== undefined ? { amountLeft: e.amountLeft } : {}),
     })),
     ...gaiaObjects,
-  ];
+  ], def.players, data);
 
   const meta: ScenarioMeta = {
     id: def.id,

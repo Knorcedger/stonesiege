@@ -3,17 +3,21 @@ import { gzipSync } from 'node:zlib';
 import {
   mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 /**
  * Initial limits measured from the 2026-08-18 production build with roughly
  * 30% headroom. Change them only for an intentional, reviewed bundle increase.
+ *
+ * 2026-12-25: totals raised by about 10%. Main had used 96% of them, and the
+ * combat, terrain, villager and campaign fixes added 4%. The per-file limits
+ * stay: campaign scripts moved to a file of their own instead.
  */
 export const BUNDLE_BUDGET = Object.freeze({
-  totalRawBytes: 1_500_000,
-  totalGzipBytes: 425_000,
+  totalRawBytes: 1_650_000,
+  totalGzipBytes: 470_000,
   largestRawBytes: 600_000,
   largestGzipBytes: 150_000,
 });
@@ -30,6 +34,39 @@ function javascriptFiles(dir) {
   };
   visit(dir);
   return out;
+}
+
+// `import(` is left out: a file loaded on demand runs after its importer, so it cannot loop.
+const STATIC_IMPORT = /(?:\bfrom|\bimport)\s*(["'])(\.{1,2}\/[^"'\n]+\.js)\1/g;
+
+function staticImports(path, source) {
+  return [...source.matchAll(STATIC_IMPORT)].map((match) => resolve(dirname(path), match[2]));
+}
+
+/**
+ * Finds chunks that statically import each other. Code in such a loop can run before the
+ * chunk it depends on, which leaves the game at the start error screen.
+ */
+export function importLoops(dir) {
+  const root = resolve(dir);
+  const files = javascriptFiles(root);
+  const imports = new Map(files.map((path) => (
+    [path, staticImports(path, readFileSync(path, 'utf8')).filter((target) => files.includes(target))]
+  )));
+  const loops = [];
+  const done = new Set();
+  const visit = (path, trail) => {
+    const start = trail.indexOf(path);
+    if (start >= 0) {
+      loops.push([...trail.slice(start), path].map((file) => relative(root, file)));
+      return;
+    }
+    if (done.has(path)) return;
+    for (const target of imports.get(path)) visit(target, [...trail, path]);
+    done.add(path);
+  };
+  for (const path of files) visit(path, []);
+  return loops;
 }
 
 export function inspectBundle(dir) {
@@ -100,6 +137,12 @@ function selfTest() {
       largestRawBytes: Number.MAX_SAFE_INTEGER,
       largestGzipBytes: Number.MAX_SAFE_INTEGER,
     })[0], /Total raw JavaScript/);
+    // A dynamic import back to the importer is fine; a static one is a loop.
+    writeFileSync(join(dir, 'assets', 'small.js'), 'import{large}from"./large.js";export const small=large;\n');
+    writeFileSync(join(dir, 'assets', 'large.js'), 'export const large=()=>import("./small.js");\n');
+    assert.deepEqual(importLoops(dir), []);
+    writeFileSync(join(dir, 'assets', 'large.js'), 'import"./small.js";export const large=1;\n');
+    assert.deepEqual(importLoops(dir), [['assets/large.js', 'assets/small.js', 'assets/large.js']]);
     console.log('Bundle-budget self-test passed.');
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -115,6 +158,12 @@ if (isMain) {
       const report = inspectBundle(resolve('dist'));
       printReport(report, BUNDLE_BUDGET);
       const violations = budgetViolations(report);
+      const loops = importLoops(resolve('dist'));
+      if (loops.length > 0) {
+        for (const loop of loops) console.error(`IMPORT LOOP ${loop.join(' -> ')}`);
+        console.error('These files can run in the wrong order and stop the game from starting. Fix the code splitting groups in vite.config.ts.');
+        process.exitCode = 1;
+      }
       if (violations.length > 0) {
         for (const violation of violations) console.error(`BUDGET ${violation}`);
         console.error('Review the bundle change. If it is intentional, update BUNDLE_BUDGET with the rationale in the pull request.');

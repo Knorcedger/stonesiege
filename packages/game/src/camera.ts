@@ -1,5 +1,5 @@
 // Isometric camera: world<->screen transforms (ASSET_CONTRACT geometry), pan inertia,
-// integer zoom steps 1x/2x/3x, map-bounds clamping. Pure module — no DOM, no Pixi
+// zoom that follows a pinch and eases between wheel levels, map-bounds clamping. Pure module — no DOM, no Pixi
 // (game.ts applies the transform to the Pixi container).
 
 export const TILE_W = 64;
@@ -7,7 +7,10 @@ export const TILE_H = 32;
 export const HALF_W = 32;
 export const HALF_H = 16;
 
-export const ZOOM_STEPS = [1, 2, 3] as const;
+/** Levels the wheel, keyboard and buttons ease between; a pinch may rest anywhere in range. */
+export const ZOOM_STEPS = [1, 1.5, 2, 3] as const;
+const MIN_ZOOM = ZOOM_STEPS[0];
+const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1];
 
 export interface Vec2 { x: number; y: number }
 
@@ -24,6 +27,8 @@ export function worldToTile(wx: number, wy: number): Vec2 {
 export interface CameraTransform { zoom: number; x: number; y: number }
 
 const INERTIA_DAMPING = 0.0025; // exponential decay factor per ms
+/** Share of the remaining zoom left after 1 ms: a level settles in about 200 ms. */
+const ZOOM_EASE = 0.018;
 const INERTIA_MIN_SPEED = 0.02; // px/ms below which inertia stops
 
 export class Camera {
@@ -36,6 +41,8 @@ export class Camera {
 
   private velX = 0; // world px per ms (inertia)
   private velY = 0;
+  /** Level being eased to, and the screen point held still meanwhile. */
+  private easing: { zoom: number; ax: number; ay: number } | null = null;
   private minX = 0;
   private maxX = 0;
   private minY = 0;
@@ -105,29 +112,50 @@ export class Camera {
     this.x = w.x;
     this.y = w.y;
     this.stopInertia();
+    // Keep easing, but around the new centre instead of dragging it off target.
+    if (this.easing) this.easing = { zoom: this.easing.zoom, ax: this.viewW / 2, ay: this.viewH / 2 };
     this.clamp();
   }
 
-  /** Step zoom by +-1 keeping the world point under (anchorSx, anchorSy) fixed. */
+  /** Ease one level in or out, holding the world point under the anchor still. */
   zoomStep(delta: number, anchorSx?: number, anchorSy?: number): boolean {
-    const idx = ZOOM_STEPS.indexOf(this.zoom as 1 | 2 | 3);
-    const next = ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, idx + delta))];
+    const from = this.easing?.zoom ?? this.zoom;
+    const next = delta > 0
+      ? ZOOM_STEPS.find((z) => z > from + 1e-6)
+      : [...ZOOM_STEPS].reverse().find((z) => z < from - 1e-6);
     // A wheel still emits events after reaching a limit. Make those events a
     // strict camera no-op so no anchor/clamp/transform work can cause a flash.
-    if (next === this.zoom) return false;
-    const ax = anchorSx ?? this.viewW / 2;
-    const ay = anchorSy ?? this.viewH / 2;
+    if (next === undefined) return false;
+    this.easing = { zoom: next, ax: anchorSx ?? this.viewW / 2, ay: anchorSy ?? this.viewH / 2 };
+    return true;
+  }
+
+  /** Scale at once by a pinch's distance ratio; the point between the fingers stays put. */
+  zoomBy(factor: number, anchorSx: number, anchorSy: number): void {
+    this.easing = null;
+    this.applyZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * factor)), anchorSx, anchorSy);
+  }
+
+  private applyZoom(next: number, ax: number, ay: number): void {
+    if (next === this.zoom) return;
     const before = this.screenToWorld(ax, ay);
     this.zoom = next;
     const after = this.screenToWorld(ax, ay);
     this.x += before.x - after.x;
     this.y += before.y - after.y;
     this.clamp();
-    return true;
   }
 
-  /** Advance inertia; call once per frame with elapsed ms. */
+  /** Advance zoom easing and inertia; call once per frame with elapsed ms. */
   update(dtMs: number): void {
+    if (this.easing) {
+      const { zoom, ax, ay } = this.easing;
+      // Ease the ratio, not the difference, so in and out feel the same.
+      const left = Math.log(zoom / this.zoom) * Math.exp(-ZOOM_EASE * dtMs);
+      const settled = Math.abs(left) < 0.003;
+      this.applyZoom(settled ? zoom : zoom * Math.exp(-left), ax, ay);
+      if (settled) this.easing = null;
+    }
     if (this.velX !== 0 || this.velY !== 0) {
       this.x += this.velX * dtMs;
       this.y += this.velY * dtMs;
@@ -139,7 +167,7 @@ export class Camera {
     }
   }
 
-  /** Transform for the world container: position = view/2 - cam*zoom (integer-snapped for crisp NN). */
+  /** Transform for the world container: position = view/2 - cam*zoom (snapped to whole screen px). */
   getTransform(): CameraTransform {
     return {
       zoom: this.zoom,

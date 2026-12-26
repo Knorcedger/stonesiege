@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  assertCompleteHdArtwork, boundedAssetLoad, HD_LOAD_CONCURRENCY, loadHdManifest,
+  assertCompleteHdArtwork, boundedAssetLoad, GameAssets, HD_LOAD_CONCURRENCY, loadHdManifest,
   mapWithConcurrency, parseHdManifest, settleAssetPack, shouldLoadHdArtwork,
 } from './assets';
 import { ArtworkStore, type ArtworkCacheLike } from './artworkStore';
@@ -268,5 +268,36 @@ describe('cold-cache artwork loading', () => {
 
     expect(attempts).toBe(0);
     expect(loaded).toBe('missing');
+  });
+});
+
+describe('player ramp colours', () => {
+  it('scans the frame table once per colour, however many dots the minimap draws', () => {
+    const assets = new GameAssets();
+    const frames = (assets as unknown as { hdFrames: Map<string, unknown> }).hdFrames;
+    const ramps = [[[1, 2, 3], [4, 5, 6], [7, 8, 9]], [[9, 8, 7], [6, 5, 4], [3, 2, 1]]];
+    for (let i = 0; i < 50; i++) frames.set(`frame-${i}`, { playerRamps: ramps });
+    const scans = vi.spyOn(frames, 'values');
+
+    const first = assets.getPlayerRampCss(0);
+    for (let i = 0; i < 200; i++) expect(assets.getPlayerRampCss(0)).toBe(first);
+    expect(scans).toHaveBeenCalledTimes(1);
+    expect(assets.getPlayerRampCss(1)).not.toEqual(first);
+    expect(scans).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops colours resolved before the artwork finished loading', async () => {
+    const assets = new GameAssets();
+    const early = assets.getPlayerRampCss(0);
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await assets.load({ artworkMode: 'standard' });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+    expect(assets.getPlayerRampCss(0)).toEqual(early);
+    expect(assets.getPlayerRampCss(0)).not.toBe(early);
   });
 });

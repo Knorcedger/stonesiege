@@ -10,6 +10,7 @@ import { NATIVE_BACK_EVENT } from './nativeEvents';
 import { noopAnalytics, type AnalyticsSink } from './analytics/sink';
 import type { RunGameOptions } from './game';
 import { installContextMenuBlocker } from './contextMenu';
+import { watchPointerKind } from './pointer';
 
 export { resolveFrameName, facingFromDelta, animForActivity } from './frames';
 export { Camera, tileToWorld, worldToTile } from './camera';
@@ -43,7 +44,7 @@ export interface MatchRouteTarget {
  * Address the running match and hold that address. A match is not a menu
  * screen you can step out of by changing the URL — the game owns the screen
  * until it ends — so a back gesture here does what the Android back button
- * already does: pause and save, and put the match address back.
+ * already does (backNavigation.ts), and puts the match address back.
  */
 export function enterMatchRoute(request: GameRequest, target: MatchRouteTarget = window): void {
   const hash = hashFor(matchPath(matchRouteFor(request)));
@@ -65,6 +66,7 @@ export function enterMatchRoute(request: GameRequest, target: MatchRouteTarget =
 /** Boot the full app (menus -> practice/campaign -> game screen) into the given DOM element. */
 export async function startApp(root: HTMLElement, options: StartAppOptions = {}): Promise<void> {
   installContextMenuBlocker(root);
+  watchPointerKind();
   const analytics = options.analytics ?? noopAnalytics;
   root.innerHTML = '';
   root.style.position = 'relative';

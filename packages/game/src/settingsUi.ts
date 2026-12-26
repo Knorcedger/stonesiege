@@ -6,6 +6,7 @@
 // updateSettings persists and notifies subscribers (audio engine, camera, HP
 // bars) on every change, so sliders apply live while dragging.
 
+import { isCoarsePointer } from './pointer';
 import { getSettings, updateSettings } from './settings';
 import type { ProductionSpeed } from '@bf/sim/types';
 
@@ -24,7 +25,10 @@ const SETTINGS_CSS = `
 .bf-set-seg button:focus-visible { outline:3px solid #FFE98A; outline-offset:2px;
   box-shadow:0 0 0 2px #16100a; }
 .bf-set-row input[type=range]:focus-visible { outline:3px solid #FFE98A; outline-offset:3px; }
-.bf-set-hint { margin:5px 0 7px; color:#8F7A59; font:13px/1.25 "Alegreya Sans","Trebuchet MS",sans-serif; }
+.bf-set-hint { margin:5px 0 7px; color:#B99A6B; font:13px/1.25 "Alegreya Sans","Trebuchet MS",sans-serif; }
+.bf-coarse .bf-set-row { min-height:44px; }
+.bf-coarse .bf-set-row input[type=range] { height:44px; }
+.bf-coarse .bf-set-seg button { min-height:44px; }
 .bf-set-devtools { margin-top:18px; padding:12px 14px 7px; text-align:left; background:#1d1409;
   border:1px dashed #8A6414; border-radius:5px; }
 .bf-set-devtitle { color:#E6C04A; font:600 15px "Cinzel","Georgia",serif; letter-spacing:1px; }
@@ -43,7 +47,7 @@ export interface SettingsControlsOptions {
 
 /**
  * Append the full settings control set (master/sfx/ambient/narration volume,
- * camera speed, production speed, campaign narration, HP-bar visibility,
+ * camera speed, production speed, campaign narration, HP-bar visibility, edge scrolling,
  * anonymous-stats opt-out) to
  * `container`. Controls read the live settings at build time and write through
  * updateSettings on every interaction.
@@ -190,6 +194,15 @@ export function buildSettingsControls(container: HTMLElement, opts: SettingsCont
     () => getSettings().showHpBars,
     (on) => void updateSettings({ showHpBars: on }),
   );
+
+  // A finger has no resting position, so edge scrolling only exists for a mouse.
+  if (!isCoarsePointer()) {
+    booleanToggle(
+      'SCROLL AT SCREEN EDGE', 'On', 'Off',
+      () => getSettings().edgeScroll,
+      (on) => void updateSettings({ edgeScroll: on }),
+    );
+  }
 
   // Anonymous gameplay statistics. Not legally required given the cookieless
   // design — it is here because "no dark patterns" is part of the pitch, and

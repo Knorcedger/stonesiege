@@ -1,4 +1,4 @@
-// End-to-end completion proofs for the campaign's final six chapters. These
+// End-to-end completion proofs for the campaign's economy chapters and its final six. These
 // drive the real simulation, trigger runtime, and authored AI seats using only
 // public player commands: gather, build, train, garrison, move, and attack.
 
@@ -12,6 +12,9 @@ import type { ScenarioOps } from '../triggers';
 import { campaignGameData } from '../heroes';
 import type { ScenarioDef } from '../schema';
 import {
+  wallaceChapter01,
+  wallaceChapter03,
+  wallaceChapter05,
   wallaceChapter07,
   wallaceChapter08,
   wallaceChapter09,
@@ -131,7 +134,8 @@ function play(scenario: ScenarioDef, driver: Driver, maxTicks = 80000) {
     // the amount filter the driver keeps sending workers at the same dead stump and
     // the economy stalls the moment the forest beside the base runs out.
     .filter((candidate) => candidate.kind === 'resource' && candidate.defId === defId
-      && alive(candidate) && (candidate.amountLeft ?? 0) > 0)
+      // Only trees have hit points; bushes, mines, and herds are spent when empty.
+      && candidate.activity !== 'dying' && (candidate.amountLeft ?? 0) > 0)
     .sort((a, b) => (
       Math.abs(a.tileX - x) + Math.abs(a.tileY - y)
       - Math.abs(b.tileX - x) - Math.abs(b.tileY - y)
@@ -184,6 +188,12 @@ function economyDriver(options: {
   base: { x: number; y: number };
   villagers: number;
   farms: number;
+  /** Leaves Wallace outside: the chapter needs him on his feet. */
+  wallaceWalks?: boolean;
+  /** Picks the berries at home instead of walking out to the deer. */
+  forager?: boolean;
+  /** The player's 4x production setting; everything else is timed at the default speed. */
+  fastProduction?: boolean;
   foodGoal?: number;
   woodGoal?: number;
   goldGoal?: number;
@@ -206,11 +216,11 @@ function economyDriver(options: {
           candidate.player === 1 && candidate.defId === defId && alive(candidate)
         )).length);
       }
-      commands.push({ kind: 'setProductionSpeed', player: 1, multiplier: 4 });
+      if (options.fastProduction) commands.push({ kind: 'setProductionSpeed', player: 1, multiplier: 4 });
       commands.push({ kind: 'queueReseed', player: 1, enabled: true });
       const wallace = context.ref('wallace');
       const townCenter = context.entity('townCenter');
-      if (wallace && townCenter) commands.push({ kind: 'garrison', player: 1, units: [wallace.id], targetId: townCenter.id });
+      if (wallace && townCenter && !options.wallaceWalks) commands.push({ kind: 'garrison', player: 1, units: [wallace.id], targetId: townCenter.id });
     }
     if (state.tick % 100 !== 0) return commands;
 
@@ -221,9 +231,9 @@ function economyDriver(options: {
     ));
     const townCenter = context.entity('townCenter');
 
-    // Ring the bell back once a raid has passed. Villagers that sheltered from an
-    // attack stay inside until a player sends them out, so without this the whole
-    // economy — and this proof — hangs behind whichever raid caught them working.
+    // Ring the bell back once a raid has passed. Villagers who fled come out by
+    // themselves some seconds after the last enemy leaves; a player who sees the
+    // raid end sends them back to work at once, and so does this proof.
     const sheltered = villagers.some((candidate) => candidate.sheltering);
     const raiders = [...state.entities.values()].some((candidate) => (
       candidate.kind === 'unit' && candidate.player > 1 && alive(candidate)
@@ -279,7 +289,7 @@ function economyDriver(options: {
       }
     }
 
-    const food = context.nearestResource('deer', options.base.x, options.base.y)
+    const food = (options.forager ? undefined : context.nearestResource('deer', options.base.x, options.base.y))
       ?? context.nearestResource('berryBush', options.base.x, options.base.y);
     const wood = context.nearestResource('tree', options.base.x, options.base.y);
     const gold = context.nearestResource('goldMine', options.base.x, options.base.y)
@@ -321,7 +331,54 @@ function economyDriver(options: {
   };
 }
 
+/** The clearing, the ford, then a hidden camp of six villagers. */
+const chapter01Driver = economyDriver({
+  base: { x: 20, y: 64 }, villagers: 6, farms: 0, foodGoal: 200, woodGoal: 1000, wallaceWalks: true, forager: true,
+  placements: { house: [{ x: 21, y: 60 }, { x: 25, y: 62 }], lumberCamp: [{ x: 14, y: 66 }] },
+  afterAssault(context, commands) {
+    const wallace = context.ref('wallace');
+    const next = context.runtime.objectiveState('obj-move-1') !== 'complete' ? { x: 33, y: 55 }
+      : context.runtime.objectiveState('obj-move-2') !== 'complete' ? { x: 51, y: 43 } : undefined;
+    if (wallace && next && wallace.activity === 'idle') {
+      commands.push({ kind: 'move', player: 1, units: [wallace.id], x: fp(next.x), y: fp(next.y) });
+    }
+  },
+});
+
+/** Fields, gold, and the Feudal Age on the Tay. */
+const chapter03Driver = economyDriver({
+  base: { x: 32, y: 76 }, villagers: 12, farms: 4, foodGoal: 500, woodGoal: 300, goldGoal: 300, forager: true,
+  placements: {
+    house: [{ x: 24, y: 72 }, { x: 24, y: 80 }],
+    lumberCamp: [{ x: 22, y: 76 }],
+    miningCamp: [{ x: 41, y: 65 }],
+    mill: [{ x: 28, y: 67 }],
+    farm: [{ x: 30, y: 80 }, { x: 34, y: 82 }, { x: 25, y: 75 }, { x: 34, y: 86 }],
+  },
+  afterAssault(context, commands) {
+    const townCenter = context.entity('townCenter');
+    if (townCenter && !townCenter.research && context.game.state.players[1]!.stockpile.food >= 500) {
+      commands.push({ kind: 'research', player: 1, buildingId: townCenter.id, techId: 'feudalAge' });
+    }
+  },
+});
+
+/** Ten spears and eight javelins before the crossing. */
+const chapter05Driver = economyDriver({
+  base: { x: 54, y: 28 }, villagers: 12, farms: 0, foodGoal: 400, woodGoal: 1000, placements: {},
+  afterAssault(context, commands) {
+    const orders: Array<[string, string, number]> = [['barracks', 'spearman', 10], ['archeryRange', 'skirmisher', 8]];
+    for (const [building, defId, wanted] of orders) {
+      const site = context.entity(building);
+      if (site && context.mine(defId).length < wanted && (site.trainQueue?.length ?? 0) < 2) {
+        commands.push({ kind: 'train', player: 1, buildingId: site.id, defId });
+      }
+    }
+  },
+});
+
 const chapter07Driver = economyDriver({
+  fastProduction: true,
   base: { x: 18, y: 20 }, villagers: 12, farms: 5, foodGoal: 1200, woodGoal: 1000, goldGoal: 400,
   assaultRef: 'ryton_stores', assaultAt: { x: 90, y: 30 },
   placements: {
@@ -405,7 +462,6 @@ function chapter09Driver(): Driver {
     const commands: Command[] = [];
     if (!opened) {
       opened = true;
-      commands.push({ kind: 'setProductionSpeed', player: 1, multiplier: 4 });
       const wallace = context.ref('wallace');
       const castle = context.entity('castle');
       if (wallace && castle) commands.push({ kind: 'garrison', player: 1, units: [wallace.id], targetId: castle.id });
@@ -515,8 +571,11 @@ function chapter12Driver(): Driver {
   };
 }
 
-describe('William Wallace chapters 7–12 complete under human-like play', () => {
+describe('William Wallace chapters 1, 3, 5, and 7–12 complete under human-like play', () => {
   const cases: Array<[ScenarioDef, Driver, number]> = [
+    [wallaceChapter01, chapter01Driver, 24000],
+    [wallaceChapter03, chapter03Driver, 30000],
+    [wallaceChapter05, chapter05Driver, 24000],
     [wallaceChapter07, chapter07Driver, 120000],
     [wallaceChapter08, chapter08Driver(), 90000],
     [wallaceChapter09, chapter09Driver(), 40000],
@@ -533,6 +592,9 @@ describe('William Wallace chapters 7–12 complete under human-like play', () =>
         `${scenario.id} stopped at tick ${result.tick}: ${JSON.stringify(result)}`,
       ).toEqual({ victory: 1, defeat: 0 });
       expect(result.wallace?.hp).toBeGreaterThan(0);
+      const [low, high] = scenario.chapter!.estimatedMinutes.match(/\d+/g)!.map(Number);
+      expect(Math.round(result.tick / 1200)).toBeGreaterThanOrEqual(low);
+      expect(result.tick / 1200).toBeLessThanOrEqual(high);
     }, 300000);
   }
 });

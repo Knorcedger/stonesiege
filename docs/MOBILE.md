@@ -107,7 +107,7 @@ start/resume/end and campaign completion, with outcome, duration, setup, match s
 platform, and app version. There are no cookies, advertising identifiers, or persistent person or
 device identifiers. A random ID held in session storage is discarded when the app closes; a
 separate random match ID joins one saved match's lifecycle. Raw events are encrypted in transit,
-stored for up to two years on Railway/MongoDB Atlas infrastructure, and contain no stored IP
+stored for up to two years on Hetzner/MongoDB Atlas infrastructure, and contain no stored IP
 address. Players can turn collection off entirely under
 **Settings → Share anonymous gameplay stats**, after which no gameplay analytics request is sent.
 The store privacy questionnaires therefore declare app-activity collection for analytics, not
@@ -166,6 +166,9 @@ npm run release:mobile:upload
 npm run release:android
 npm run release:ios
 ```
+
+Release builds report gameplay statistics to the official service. Set `VITE_ANALYTICS_ENDPOINT` to use
+another address. The build stops if the synchronized web files do not contain it.
 
 Google Play defaults to the `internal` track. A future public release must opt in explicitly, for
 example `GOOGLE_PLAY_TRACK=production npm run release:android`, after the store listing and policy

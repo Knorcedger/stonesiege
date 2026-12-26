@@ -120,7 +120,11 @@ export interface Entity {
   foundationPendingClearance?: boolean;
   trainQueue?: TrainQueueItem[];
   research?: ResearchState;
-  rally?: { x: Fixed; y: Fixed; targetId?: EntityId };
+  /** Resource type + tile are remembered so a rally on a node that runs out still finds work. */
+  rally?: {
+    x: Fixed; y: Fixed; targetId?: EntityId;
+    resourceType?: ResourceType; tileX?: number; tileY?: number;
+  };
   garrison?: EntityId[];
   // resources (and farms via building def providesFood)
   amountLeft?: number;
@@ -177,11 +181,22 @@ export interface PlayerState {
 }
 
 // ---------- commands (all player/AI intent) ----------
+/**
+ * What the player saw at a resource when ordering onto it. Under fog it may be long gone:
+ * workers then walk there and look for more of the same. All three or none; optional so
+ * older replays and callers without memory still work.
+ */
+export interface RememberedResourceSpot {
+  resourceType?: ResourceType;
+  tileX?: number;
+  tileY?: number;
+}
+
 export type Command =
   | { kind: 'move'; player: PlayerId; units: EntityId[]; x: Fixed; y: Fixed; formation?: Formation }
   | { kind: 'attackMove'; player: PlayerId; units: EntityId[]; x: Fixed; y: Fixed; formation?: Formation }
   | { kind: 'attack'; player: PlayerId; units: EntityId[]; targetId: EntityId }
-  | { kind: 'gather'; player: PlayerId; units: EntityId[]; targetId: EntityId }
+  | ({ kind: 'gather'; player: PlayerId; units: EntityId[]; targetId: EntityId } & RememberedResourceSpot)
   | {
       kind: 'build'; player: PlayerId; units: EntityId[]; defId: string; tileX: number; tileY: number;
       requestId?: number;
@@ -196,7 +211,9 @@ export type Command =
     }
   | { kind: 'research'; player: PlayerId; buildingId: EntityId; techId: string; requestId?: number }
   | { kind: 'cancelResearch'; player: PlayerId; buildingId: EntityId; requestId?: number }
-  | { kind: 'setRally'; player: PlayerId; buildingId: EntityId; x: Fixed; y: Fixed; targetId?: EntityId }
+  | ({
+      kind: 'setRally'; player: PlayerId; buildingId: EntityId; x: Fixed; y: Fixed; targetId?: EntityId;
+    } & RememberedResourceSpot)
   | { kind: 'stop'; player: PlayerId; units: EntityId[] }
   | { kind: 'garrison'; player: PlayerId; units: EntityId[]; targetId: EntityId }
   /** Toggle the TC bell: shelter nearby villagers, or release them back to work. */
@@ -251,6 +268,8 @@ export interface ScenarioStart {
   entities: Array<{
     defId: string; player: PlayerId; tileX: number; tileY: number;
     hp?: number; facing?: number; ref?: string; amountLeft?: number;
+    /** Index in this list of the farm or resource this worker is already gathering. */
+    works?: number;
   }>;
   revealAll?: boolean;
 }

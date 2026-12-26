@@ -1,5 +1,5 @@
 // Deterministically expand the canonical StoneSiege store icon into every
-// native icon and splash-screen density.
+// native icon and splash-screen density, plus the web app icons.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +21,33 @@ const rootDir = join(import.meta.dirname, '..');
 function rgba(hex: string): Rgba {
   const value = Number.parseInt(hex.slice(1), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255, 255];
+}
+
+/**
+ * Average the source pixels one output pixel covers, weighted by their alpha.
+ * Taking a single pixel instead leaves jagged edges on the small launcher icons.
+ */
+function sampleArea(source: PNG, x: number, y: number, targetSize: number): Rgba {
+  const x0 = Math.min(source.width - 1, Math.floor((x * source.width) / targetSize));
+  const y0 = Math.min(source.height - 1, Math.floor((y * source.height) / targetSize));
+  const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * source.width) / targetSize));
+  const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * source.height) / targetSize));
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  let alpha = 0;
+  for (let sy = y0; sy < y1; sy++) {
+    for (let sx = x0; sx < x1; sx++) {
+      const i = (sy * source.width + sx) * 4;
+      const a = source.data[i + 3];
+      red += source.data[i] * a;
+      green += source.data[i + 1] * a;
+      blue += source.data[i + 2] * a;
+      alpha += a;
+    }
+  }
+  if (alpha === 0) return [0, 0, 0, 0];
+  return [red / alpha, green / alpha, blue / alpha, alpha / ((x1 - x0) * (y1 - y0) * 255)];
 }
 
 function compose(
@@ -57,20 +84,17 @@ function compose(
   for (let y = 0; y < targetSize; y++) {
     const outY = top + y;
     if (outY < 0 || outY >= height) continue;
-    const sourceY = Math.min(source.height - 1, Math.floor((y * source.height) / targetSize));
     for (let x = 0; x < targetSize; x++) {
       const outX = left + x;
       if (outX < 0 || outX >= width) continue;
       if (round && Math.hypot(outX + 0.5 - centerX, outY + 0.5 - centerY) > radius) continue;
-      const sourceX = Math.min(source.width - 1, Math.floor((x * source.width) / targetSize));
-      const sourceIndex = (sourceY * source.width + sourceX) * 4;
-      const alpha = source.data[sourceIndex + 3] / 255;
+      const [red, green, blue, alpha] = sampleArea(source, x, y, targetSize);
       if (alpha === 0) continue;
       const outputIndex = (outY * width + outX) * 4;
       const inverse = 1 - alpha;
-      output.data[outputIndex] = Math.round(source.data[sourceIndex] * alpha + output.data[outputIndex] * inverse);
-      output.data[outputIndex + 1] = Math.round(source.data[sourceIndex + 1] * alpha + output.data[outputIndex + 1] * inverse);
-      output.data[outputIndex + 2] = Math.round(source.data[sourceIndex + 2] * alpha + output.data[outputIndex + 2] * inverse);
+      output.data[outputIndex] = Math.round(red * alpha + output.data[outputIndex] * inverse);
+      output.data[outputIndex + 1] = Math.round(green * alpha + output.data[outputIndex + 1] * inverse);
+      output.data[outputIndex + 2] = Math.round(blue * alpha + output.data[outputIndex + 2] * inverse);
       output.data[outputIndex + 3] = Math.round((alpha + (output.data[outputIndex + 3] / 255) * inverse) * 255);
     }
   }
@@ -148,6 +172,17 @@ function generateIos(): number {
   return 7;
 }
 
+function generateWeb(): number {
+  const dir = join(rootDir, 'apps', 'web', 'public', 'icons');
+  for (const size of [180, 192, 512]) {
+    writePng(join(dir, `icon-${size}.png`), compose(size, size, rgba('#2c1f12'), 1, false, iconPng), true);
+  }
+  // Launchers may crop a maskable icon to its central 80%.
+  writePng(join(dir, 'icon-maskable-512.png'), compose(512, 512, rgba('#2c1f12'), 0.72), true);
+  return 4;
+}
+
+const webCount = generateWeb();
 const androidCount = generateAndroid();
 const iosCount = generateIos();
-console.log(`wrote assets/logo.png and ${androidCount + iosCount} native assets`);
+console.log(`wrote assets/logo.png and ${androidCount + iosCount} native and ${webCount} web assets`);

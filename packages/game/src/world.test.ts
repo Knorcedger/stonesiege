@@ -75,6 +75,21 @@ describe('entityPickDistance', () => {
       .toBeLessThan(entityPickDistance(farm, feet.x, bodyY));
     expect(entityPickDistance(farm, feet.x, bodyY)).toBe(1);
   });
+
+  it('takes a hit on the drawn figure above its feet, without widening the tolerance', () => {
+    const hero = { kind: 'unit', defId: 'heroWallace', x: 10 * 256, y: 10 * 256 } as Entity;
+    const feet = tileToWorld(10, 10);
+    const head = feet.y - 48;
+    expect(entityPickDistance(hero, feet.x, head, -55)).toBeLessThanOrEqual(0);
+    expect(entityPickDistance(hero, feet.x, head)).toBeGreaterThan(1); // art not measured yet
+    expect(entityPickDistance(hero, feet.x + 14, head, -55)).toBeGreaterThan(20); // beside the head
+    expect(entityPickDistance(hero, feet.x, feet.y - 60, -55)).toBeGreaterThan(20); // above it
+    // Feet beat the head of a unit standing in front.
+    const behind = { ...hero, x: 9 * 256, y: 9 * 256 } as Entity;
+    const at = tileToWorld(9, 9);
+    expect(entityPickDistance(behind, at.x, at.y - 12, -42))
+      .toBeLessThan(entityPickDistance(hero, at.x, at.y - 12, -55));
+  });
 });
 
 describe('ownedResearchProgress', () => {

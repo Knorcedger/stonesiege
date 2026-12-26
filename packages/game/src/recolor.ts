@@ -11,7 +11,30 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 /**
- * Exact-match substitution of the 3-tone magenta mask ramp with a player ramp,
+ * Index of the ramp tone a pixel carries, or -1. Opaque pixels must match exactly. A
+ * canvas stores premultiplied colour, so a translucent pixel reads back up to half a
+ * step at its own alpha away from the tone it was drawn with; allow just that much.
+ */
+function rampIndex(r: number, g: number, b: number, a: number, ramp: readonly Rgb[], count: number): number {
+  const slack = a === 255 ? 0 : Math.min(MAX_ALPHA_SLACK, Math.ceil(255 / (2 * a)) + 1);
+  let best = -1;
+  let bestError = Infinity;
+  for (let k = 0; k < count; k++) {
+    const m = ramp[k];
+    const error = Math.max(Math.abs(r - m[0]), Math.abs(g - m[1]), Math.abs(b - m[2]));
+    if (error <= slack && error < bestError) {
+      best = k;
+      bestError = error;
+    }
+  }
+  return best;
+}
+
+/** Under half the 51 steps between mask tones, so a faint pixel never takes its neighbour's. */
+const MAX_ALPHA_SLACK = 25;
+
+/**
+ * Substitution of the 3-tone magenta mask ramp with a player ramp,
  * in place, on RGBA pixel data. Ramps are ordered light/mid/dark to match
  * meta.bannerfall.maskPalette / playerRamps.
  */
@@ -19,19 +42,12 @@ export function swapPalette(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[],
   const n = Math.min(maskRamp.length, playerRamp.length);
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] === 0) continue;
-    const r = pixels[i];
-    const g = pixels[i + 1];
-    const b = pixels[i + 2];
-    for (let k = 0; k < n; k++) {
-      const m = maskRamp[k];
-      if (r === m[0] && g === m[1] && b === m[2]) {
-        const p = playerRamp[k];
-        pixels[i] = p[0];
-        pixels[i + 1] = p[1];
-        pixels[i + 2] = p[2];
-        break;
-      }
-    }
+    const k = rampIndex(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3], maskRamp, n);
+    if (k < 0) continue;
+    const p = playerRamp[k];
+    pixels[i] = p[0];
+    pixels[i + 1] = p[1];
+    pixels[i + 2] = p[2];
   }
 }
 
@@ -39,13 +55,7 @@ export function swapPalette(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[],
 export function containsMask(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[]): boolean {
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] === 0) continue;
-    const r = pixels[i];
-    const g = pixels[i + 1];
-    const b = pixels[i + 2];
-    for (let k = 0; k < maskRamp.length; k++) {
-      const m = maskRamp[k];
-      if (r === m[0] && g === m[1] && b === m[2]) return true;
-    }
+    if (rampIndex(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3], maskRamp, maskRamp.length) >= 0) return true;
   }
   return false;
 }
@@ -103,19 +113,52 @@ export interface ColorAccent {
 }
 
 /**
+ * Dye one pre-rendered pixel towards `tone` at its own brightness. HD frames have
+ * thousands of blended colours, so an outfit cannot be found by exact match: instead
+ * skin, leather, wood and horse coats (warm and saturated) are left alone, bright steel
+ * mostly keeps its shine, and the greys and muted cloth between them take the colour.
+ */
+export function dyePixel(r: number, g: number, b: number, tone: Rgb): Rgb {
+  const max = Math.max(r, g, b);
+  if (max === 0) return [r, g, b];
+  const saturation = (max - Math.min(r, g, b)) / max;
+  const natural = r >= g && g >= b ? Math.min(1, Math.max(0, (saturation - 0.22) / 0.16)) : 0;
+  const light = luminance(r, g, b);
+  const shine = Math.min(1, Math.max(0, (light / 255 - 0.55) / 0.15));
+  const amount = 0.85 * (1 - natural) * (1 - 0.65 * shine);
+  const lift = light / Math.max(1, luminance(tone[0], tone[1], tone[2]));
+  const mix = (from: number, to: number): number =>
+    Math.round(from + (Math.min(255, to * lift) - from) * amount);
+  return [mix(r, tone[0]), mix(g, tone[1]), mix(b, tone[2])];
+}
+
+function luminance(r: number, g: number, b: number): number {
+  return r * 0.3 + g * 0.59 + b * 0.11;
+}
+
+/**
  * Full per-entity palette pass: the owner's player ramp over the magenta mask, plus
  * the optional accent over its own source ramp. Both substitutions are applied in ONE
  * pass so each pixel is rewritten at most once — a second pass could re-swap a pixel
  * the player ramp just wrote, silently repainting ownership as accent cloth. Returns
  * true when anything changed, so callers can keep serving the plain atlas texture for
  * frames that carry neither ramp.
+ *
+ * `preRendered` art has no palette to match, so there the accent is dyed in by
+ * `dyePixel` instead, on every pixel that is not an ownership pixel.
  */
 export function applyEntityPalette(
   pixels: Uint8ClampedArray,
   maskRamp: readonly Rgb[],
   playerRamp: readonly Rgb[] | undefined,
   accent?: ColorAccent,
+  preRendered = false,
 ): boolean {
+  if (accent && preRendered) {
+    dyeAroundMask(pixels, maskRamp, accent.to[0]);
+    if (playerRamp) swapPalette(pixels, maskRamp, playerRamp);
+    return true;
+  }
   const from: Rgb[] = [];
   const to: Rgb[] = [];
   const add = (src: readonly Rgb[], dst: readonly Rgb[]): void => {
@@ -129,4 +172,18 @@ export function applyEntityPalette(
   if (from.length === 0 || !containsMask(pixels, from)) return false;
   swapPalette(pixels, from, to);
   return true;
+}
+
+function dyeAroundMask(pixels: Uint8ClampedArray, maskRamp: readonly Rgb[], tone: Rgb): void {
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] === 0) continue;
+    const r = pixels[i];
+    const g = pixels[i + 1];
+    const b = pixels[i + 2];
+    if (rampIndex(r, g, b, pixels[i + 3], maskRamp, maskRamp.length) >= 0) continue;
+    const dyed = dyePixel(r, g, b, tone);
+    pixels[i] = dyed[0];
+    pixels[i + 1] = dyed[1];
+    pixels[i + 2] = dyed[2];
+  }
 }

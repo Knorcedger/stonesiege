@@ -52,13 +52,13 @@ describe('objective guidance derivation', () => {
 
     expect(scenarioIds).toHaveLength(48);
     expect(new Set(scenarioIds)).toHaveLength(48);
-    expect(guides).toHaveLength(68);
+    expect(guides).toHaveLength(99);
     expect(guides.filter((guide) => guide.triggerId === undefined)).toEqual([]);
     expect(guides.filter((guide) => guide.goals.length === 0)).toEqual([]);
-    expect(guides.filter(isSpatial)).toHaveLength(48);
+    expect(guides.filter(isSpatial)).toHaveLength(79);
   });
 
-  it('evaluates all 48 spatial guides to in-bounds authored map targets', () => {
+  it('evaluates all 79 spatial guides to in-bounds authored map targets', () => {
     const scenarioIds = Object.values(campaigns).flatMap((campaign) => campaign.scenarioIds);
     const targets = scenarioIds.flatMap((scenarioId) => {
       const scenario = scenariosById[scenarioId];
@@ -75,7 +75,7 @@ describe('objective guidance derivation', () => {
       });
     });
 
-    expect(targets).toHaveLength(48);
+    expect(targets).toHaveLength(79);
   });
 
   it('uses the first completing trigger when an objective has alternate paths', () => {
@@ -93,7 +93,7 @@ describe('objective guidance derivation', () => {
         }
       }
     }
-    expect(alternates).toHaveLength(1);
+    expect(alternates).toHaveLength(4);
   });
 
   it('evaluates countable stockpile and building progress with player-facing labels', () => {
@@ -129,6 +129,16 @@ describe('objective guidance derivation', () => {
     const hunt = evaluateObjectiveGuide(heselrigGuide, ops, runtime);
     expect(hunt.target).toEqual({ x: 61.5, y: 28.5 });
     expect(hunt.goals[0]).toMatchObject({ label: 'Target', have: 0, need: 1, done: false });
+  });
+
+  it('marks "at most" goals as countdowns of enemies', () => {
+    const guide = deriveObjectiveGuides(scenariosById['wallace-3']).find(({ id }) => id === 'obj-hold-camp')!;
+    const goal = guide.goals.find((candidate) => candidate.kind === 'entityCount')!;
+    if (goal.kind !== 'entityCount') throw new Error('expected a counted goal');
+    const ops = new GuidanceOps();
+    ops.counts.set(JSON.stringify(goal.source), 12);
+    expect(evaluateObjectiveGuide(guide, ops, new GuidanceRuntime()).goals)
+      .toEqual([{ label: 'Enemies left', have: 12, need: 0, done: false, countdown: true }]);
   });
 
   it('counts timer progress from the completing trigger armed tick', () => {

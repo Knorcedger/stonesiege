@@ -14,7 +14,7 @@ or Google Play's Designed for Families program.
 - Analytics: anonymous gameplay statistics sent only to the first-party StoneSiege service,
   optional through the in-game **Share anonymous gameplay stats** setting. No cookies, advertising
   identifier, persistent person/device identifier, or cross-app/cross-site tracking is used, so no
-  App Tracking Transparency prompt applies. Railway and MongoDB Atlas act as infrastructure
+  App Tracking Transparency prompt applies. Hetzner and MongoDB Atlas act as infrastructure
   processors; nothing is shared for a third party's own purposes. Raw events are retained for up
   to two years and do not contain an IP address.
 - Privacy/Data Safety: **App activity / App interactions** is collected for analytics, not shared,
