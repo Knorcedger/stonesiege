@@ -7,12 +7,16 @@ import { gameData } from '@bf/data';
 import { AGES } from '@bf/sim/types';
 import type { Command, Entity, EntityId } from '@bf/sim/types';
 import type { AgePlan, Ctx, Snapshot } from './snapshot';
-import { cheb, isFoodAnimalDef, nearestEntity } from './snapshot';
+import { cheb, GATHER_LEASH, isFoodAnimalDef, nearestEntity } from './snapshot';
 
-/** Villagers never gather beyond this radius of the base (enemy TC fire kills). */
-const GATHER_LEASH = 30;
 /** Foundation build-progress watch: 60 s without progress = written off (full refund). */
 const FOUNDATION_STALL_TICKS = 1200;
+
+/** Fields that must stand before the Castle climb moves woodcutters onto food. */
+const CLIMB_FARMS = 9;
+
+/** Banked food beyond this (and beyond the next age) is a pile, not a plan. */
+const FOOD_GLUT = 1000;
 
 type Role = 'food' | 'wood' | 'gold' | 'stone';
 const ROLES: readonly Role[] = ['food', 'wood', 'gold', 'stone'];
@@ -267,6 +271,11 @@ export function createEconomy(ctx: Ctx): EconomyManager {
     ];
   };
 
+  /** The workshop stands, a town is known, and no ram exists yet: its wood comes first. */
+  const ramFund = (snap: Snapshot): boolean => ctx.tuning.siege
+    && (snap.own.siegeWorkshop?.length ?? 0) > 0 && snap.rams.length === 0
+    && snap.enemyBuildings.length > 0;
+
   const doBuildOrders = (snap: Snapshot, plan: AgePlan, cmds: Command[]): void => {
     const { stock, villagers, foundations } = snap;
     const canPay = (defId: string): boolean => {
@@ -320,6 +329,7 @@ export function createEconomy(ctx: Ctx): EconomyManager {
     let firstNeed: Need | null = null;
     for (const need of buildNeeds(snap, plan)) {
       if (!need.needed) continue;
+      if (ramFund(snap) && need.defId !== 'house' && need.defId !== 'lumberCamp') blocked.wood = true;
       const cost = gameData.buildings[need.defId]?.cost ?? {};
       if (RES.some((r) => (cost[r] ?? 0) > 0 && blocked[r])) continue;
       if (canPay(need.defId)) { firstNeed = need; break; }
@@ -360,7 +370,7 @@ export function createEconomy(ctx: Ctx): EconomyManager {
       // the age-up preempts the villager queue the MOMENT it is affordable: with the
       // trigger decoupled from the boom target (ageUpVillagers < villagerTarget) the
       // old villagers-first branch would keep the TC busy and never queue the age
-      if (plan.savingForAge && plan.ageTechId !== null
+      if (plan.savingForAge && !plan.ageBlocked && plan.ageTechId !== null
         && stock.food >= (plan.ageCost.food ?? 0) && stock.gold >= (plan.ageCost.gold ?? 0)) {
         cmds.push({ kind: 'research', player, buildingId: tc.id, techId: plan.ageTechId });
         return; // one age-up; other TCs keep making villagers next pass
@@ -414,7 +424,13 @@ export function createEconomy(ctx: Ctx): EconomyManager {
   const doMarket = (snap: Snapshot, plan: AgePlan, cmds: Command[]): void => {
     if (!ctx.tuning.market || (snap.own.market?.length ?? 0) === 0) return;
     const s = snap.stock;
-    if (s.gold < plan.goldFloor + 60 && s.wood >= 500) {
+    // the mines are spent and a town still stands: stone and timber buy the first rams
+    const ram = gameData.units.batteringRam?.cost ?? {};
+    if ((snap.own.siegeWorkshop?.length ?? 0) > 0 && snap.rams.length < 2
+      && snap.enemyBuildings.length > 0 && s.gold < plan.goldFloor + (ram.gold ?? 0) + 10
+      && (s.stone >= 200 || s.wood >= (ram.wood ?? 0) + 200)) {
+      cmds.push({ kind: 'marketTrade', player, sell: s.stone >= 200 ? 'stone' : 'wood', buy: 'gold', amount: 100 });
+    } else if (s.gold < plan.goldFloor + 60 && s.wood >= 500) {
       cmds.push({ kind: 'marketTrade', player, sell: 'wood', buy: 'gold', amount: 100 });
     } else if (s.gold < plan.goldFloor + 60 && s.stone >= 400) {
       cmds.push({ kind: 'marketTrade', player, sell: 'stone', buy: 'gold', amount: 100 });
@@ -431,12 +447,14 @@ export function createEconomy(ctx: Ctx): EconomyManager {
     const ageIdx = AGES.indexOf(p.age);
     // war chest sized to the age: dark-age gold only funds militia (20 g each);
     // feudal+ pays for the next age, techs, and gold-heavy units
-    const goldBanked = stock.gold >= (ageIdx === 0 ? 350 : 800);
+    const goldBanked = stock.gold >= (ageIdx === 0 ? 350 : ageIdx === 1 ? 450 : 800);
     const needsCastle = ageIdx >= 2 && t.research
       && (snap.own.castle?.length ?? 0) === 0
       && !snap.foundations.some((f) => f.defId === 'castle');
     const stoneBanked = stock.stone >= (needsCastle ? 700 : 400);
-    const wantStone = ageIdx >= 1 && !stoneBanked && snap.stoneNodes.length > 0 ? t.stoneMiners : 0;
+    const wantStone = ageIdx >= 1 && !stoneBanked && snap.stoneNodes.length > 0
+      // Feudal hands belong on the Castle bank: one on stone is enough until then
+      ? (ageIdx === 1 && !t.counterattackOnly ? Math.min(1, t.stoneMiners) : t.stoneMiners) : 0;
     const targets: Record<Role, number> = {
       // while banking a feudal+/castle age-up — and only once the farm estate is
       // BUILT (thinning wood before that starves farm construction and kills the
@@ -445,7 +463,7 @@ export function createEconomy(ctx: Ctx): EconomyManager {
       // wood floated in the stockpile
       wood: ageIdx === 0
         ? Math.max(2, Math.min(8, Math.floor(n * 0.3)))
-        : plan.savingForAge && (snap.own.farm?.length ?? 0) >= ctx.tuning.farmTarget
+        : plan.savingForAge && (snap.own.farm?.length ?? 0) >= Math.min(CLIMB_FARMS, t.farmTarget)
           ? Math.max(3, Math.min(6, Math.floor(n * 0.2)))
           : Math.max(3, Math.min(12, Math.floor(n * 0.35))),
       // dark-age gold only funds militia (20 g each): a profile that trains no dark
@@ -457,6 +475,10 @@ export function createEconomy(ctx: Ctx): EconomyManager {
       stone: wantStone,
       food: 0,
     };
+    // a mountain of food and no timber wins nothing: most of the farmers turn woodcutter
+    const foodGlut = ageIdx >= 1 && stock.wood < 300
+      && stock.food >= FOOD_GLUT + (plan.savingForAge ? plan.ageCost.food ?? 0 : 0);
+    if (foodGlut) targets.wood = Math.max(targets.wood, Math.floor(n * 0.6));
     targets.food = Math.max(0, n - targets.wood - targets.gold - targets.stone);
 
     const committed: Record<Role, number> = { food: 0, wood: 0, gold: 0, stone: 0 };
@@ -533,6 +555,14 @@ export function createEconomy(ctx: Ctx): EconomyManager {
         // war chest is full: walk the miners over to food/wood
         committed.gold = Math.max(0, committed.gold - 1);
         assign(v);
+      } else if (foodGlut && committed.wood < targets.wood && v.activity !== 'carrying'
+        && v.intent?.kind === 'gather' && roleOf(v.intent.targetId) === 'food') {
+        const tree = pickNode('wood', v);
+        if (!tree) continue;
+        committed.food--;
+        committed.wood++;
+        nodeUse.set(tree.id, (nodeUse.get(tree.id) ?? 0) + 1);
+        cmds.push({ kind: 'gather', player, units: [v.id], targetId: tree.id });
       }
     }
   };

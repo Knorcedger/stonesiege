@@ -6,6 +6,17 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
 
 ### Fixed
 
+- Computer opponents finish the matches they are winning. At every difficulty a bot could march its
+  whole army to your last Town Center and then stand beside it for the rest of the game, because
+  it was chasing villagers who had taken shelter inside and had never noticed the building itself.
+  It now sees a building from any side, forgets people it can no longer reach, keeps up a siege
+  that is making headway, gathers a bigger army after a failed assault, and leaves room for
+  battering rams.
+- Computer opponents save the wood for the buildings their next age requires, and send farmers to the
+  forest when food piles up. Hard, Expert and Hardcore train more villagers before the Castle Age.
+- Beginner and Easy spend what they gather. Their opening attacks stay small and leave you
+  time to settle in, but if a match runs past about twenty minutes their army slowly grows, so a player who
+  never fights back will eventually lose.
 - Unexplored land and the void beyond the map look the same, without a green line along the border.
 - **The first campaign chapters no longer end in half a minute.** Several opening chapters were
   lost in twenty to thirty seconds if you selected everyone and attacked. Early enemy lines are
