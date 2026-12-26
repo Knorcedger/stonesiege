@@ -10,10 +10,14 @@ import { fileURLToPath } from 'node:url';
 /**
  * Initial limits measured from the 2026-08-18 production build with roughly
  * 30% headroom. Change them only for an intentional, reviewed bundle increase.
+ *
+ * 2026-12-25: totals raised by about 10%. Main had used 96% of them, and the
+ * combat, terrain, villager and campaign fixes added 4%. The per-file limits
+ * stay: campaign scripts moved to a file of their own instead.
  */
 export const BUNDLE_BUDGET = Object.freeze({
-  totalRawBytes: 1_500_000,
-  totalGzipBytes: 425_000,
+  totalRawBytes: 1_650_000,
+  totalGzipBytes: 470_000,
   largestRawBytes: 600_000,
   largestGzipBytes: 150_000,
 });

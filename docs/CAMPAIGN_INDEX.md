@@ -8,6 +8,8 @@ Mission type describes the current gameplay objective, not a claim that the hist
 
 Difficulty is authored per chapter as a 1–5 rating (Recruit, Soldier, Veteran, Captain, Legend) with a one-line note naming what makes the chapter hard; the menu shows both. A campaign's own rating is derived from its chapters rather than authored separately, so the two can never disagree. For the six campaigns built by the shared factory in `legendaryCampaigns.ts`, the rating follows the mission kind unless a chapter overrides it.
 
+Those thirty-six factory chapters are laid out one by one in [`legendaryPlans.ts`](../packages/scenarios/src/scenarios/legendaryPlans.ts): each has its own ground, starting force, mid-mission event, and enemy approach. Chapters 1–3 of each of those campaigns, and Wallace chapters 1–4, let the hero be carried back wounded once before a second fall loses the mission. Journeys meet ambushes on the road, and ten of them ask the player to hold a halt on the way; field battles end by taking the enemy's ground; last stands end when the ring has held long enough or the attackers are beaten. The minutes on each chapter card come from scripted playthroughs, and the playthrough tests fail when a run falls outside them.
+
 Each selectable chapter also carries a `story` block — the stakes, the chapter's cast, and the aftermath page shown when it is won — and each campaign carries a `prologue` and an `epilogue`. Chapters additionally author `beats`: timed, message-only triggers that carry story through the middle of a mission, spoken by named participants rather than by one narrator. `campaignStory.test.ts` holds all of that to a contract, including that no campaign is narrated by fewer than six voices.
 
 ## William Wallace — The Rising of Scotland

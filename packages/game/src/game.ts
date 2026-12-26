@@ -513,7 +513,7 @@ async function bootGame(
   });
   const app = new Application();
   await withTimeout(app.init({
-    background: 0x0d0b08,
+    background: 0x000000, // the void beyond the map matches unexplored fog
     resizeTo: root,
     antialias: true,
     resolution: Math.min(window.devicePixelRatio || 1, 2),
