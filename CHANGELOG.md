@@ -14,8 +14,8 @@ Notable player-facing and contributor-facing changes are recorded here. StoneSie
   battering rams.
 - Computer opponents save the wood for the buildings their next age requires, and send farmers to the
   forest when food piles up. Hard, Expert and Hardcore train more villagers before the Castle Age.
-- Beginner and Easy spend what they gather. Their opening attacks are as small and as late as
-  before, but if a match runs past about twenty minutes their army slowly grows, so a player who
+- Beginner and Easy spend what they gather. Their opening attacks stay small and leave you
+  time to settle in, but if a match runs past about twenty minutes their army slowly grows, so a player who
   never fights back will eventually lose.
 - Unexplored land and the void beyond the map look the same, without a green line along the border.
 - **The first campaign chapters no longer end in half a minute.** Several opening chapters were
